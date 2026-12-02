@@ -1,0 +1,10 @@
+node_modules/
+.wrangler/
+.dev.vars
+example/_site/
+example/.quarto/
+*.html
+!templates/*.html
+example/*_files/
+_dev/
+meetings/
