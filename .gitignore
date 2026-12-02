@@ -5,6 +5,7 @@ example/_site/
 example/.quarto/
 *.html
 !templates/*.html
+!docs/*.html
 example/*_files/
 _dev/
 meetings/

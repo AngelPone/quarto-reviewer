@@ -20,7 +20,7 @@ filters:
 
 reviewer:
   repo: owner/name          # repository holding the review discussions
-  category: Reviews         # discussion category (default "Reviews")
+  category: General         # discussion category (default "General"; see Configure)
   # version: "1.2"          # paper version (default: document `version:`)
   # open: false             # stop taking reviews
   # guide: https://…        # "how to review" link
@@ -38,9 +38,12 @@ render offline or to avoid GitHub's unauthenticated rate limit.
 
 ## Repository setup
 
-1. Make the repository public and enable **Discussions**, with a category
-   named as in `category:` (an *Announcement*-type category won't work,
-   because only maintainers can post there).
+1. Make the repository public and enable **Discussions**. Reviews go in the
+   **General** category unless `category:` names another. A custom category
+   (create it under the Discussions tab; GitHub's API can't) must let everyone
+   start discussions, so not an *Announcements*-type one. The
+   [configurator](docs/configure.html) lists the repository's categories and
+   writes the `_quarto.yml` snippet, including `repo-id:`.
 2. Install the **OPR coordinator** GitHub App on the repository.
 3. List the site's origin so the sign-in worker will return sign-ins to it,
    in `.github/peer-review.json` on the default branch:

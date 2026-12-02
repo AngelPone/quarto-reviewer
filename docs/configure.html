@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Configure quarto-reviewer</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 16px}
+  input,select,button{font:inherit;padding:.4rem .6rem}
+  input{width:min(100%,22rem)}
+  pre{background:#f4f4f5;padding:12px;border-radius:6px;overflow:auto}
+  .err{color:#b91c1c}.hint{color:#555;font-size:.9rem}
+  label{display:block;margin:1rem 0 .25rem;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Configure quarto-reviewer</h1>
+<p>Pick the repository and the discussion category that reviews are posted to. The repository must be public, with Discussions enabled and the <strong>OPR coordinator</strong> GitHub App installed.</p>
+
+<form id="f">
+  <label for="repo">Repository</label>
+  <input id="repo" placeholder="owner/name" autocomplete="off" required>
+  <button>Look up</button>
+</form>
+<p id="msg" class="hint"></p>
+
+<div id="step2" hidden>
+  <label for="cat">Discussion category</label>
+  <select id="cat"></select>
+  <p class="hint">Reviews are posted as the signed-in reader, so the category must let everyone start discussions (not <em>Announcements</em>-type). <strong>General</strong> works out of the box. To use a dedicated category, create it under the repository's Discussions tab, then look up again.</p>
+  <label for="out">Add to <code>_quarto.yml</code></label>
+  <pre id="out"></pre>
+  <button id="copy" type="button">Copy</button>
+</div>
+
+<script>
+var SERVICE = new URLSearchParams(location.search).get("service") || "https://reviewer.nectric.com.au";
+var $ = function (id) { return document.getElementById(id); };
+var info = null;
+
+function render() {
+  var lines = ["filters:", "  - reviewer", "", "reviewer:", "  repo: " + info.repo];
+  if ($("cat").value !== "General") lines.push("  category: " + $("cat").value);
+  lines.push("  repo-id: " + info.repoId);
+  $("out").textContent = lines.join("\n");
+}
+
+$("f").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var repo = $("repo").value.trim();
+  $("step2").hidden = true;
+  $("msg").className = "hint";
+  $("msg").textContent = "Looking up…";
+  fetch(SERVICE.replace(/\/+$/, "") + "/categories?repo=" + encodeURIComponent(repo))
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+    .then(function (j) {
+      if (!j.discussions) throw new Error("Discussions are not enabled on " + repo + " (Settings → General → Features).");
+      if (!j.categories.length) throw new Error("No discussion categories found.");
+      info = j;
+      $("cat").textContent = "";
+      j.categories.forEach(function (c) {
+        var o = document.createElement("option");
+        o.value = c.name;
+        o.textContent = c.name;
+        $("cat").appendChild(o);
+      });
+      var general = j.categories.some(function (c) { return c.name === "General"; });
+      $("cat").value = general ? "General" : j.categories[0].name;
+      $("msg").textContent = "";
+      $("step2").hidden = false;
+      render();
+    })
+    .catch(function (err) { $("msg").className = "err"; $("msg").textContent = err.message; });
+});
+$("cat").addEventListener("change", render);
+$("copy").addEventListener("click", function () { navigator.clipboard.writeText($("out").textContent); $("copy").textContent = "Copied"; });
+</script>
+</body>
+</html>
