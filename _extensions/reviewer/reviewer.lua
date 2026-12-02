@@ -2,7 +2,9 @@
 -- as JSON, renders the peer-review banner, and loads the reviewer-mode assets.
 -- review.js reads the JSON config and the rv-block ids written here.
 
-local DEFAULT_SERVICE = "https://reviewer.nectric.com.au"
+local DEFAULT_SERVICE = "https://reviewer.nectric.com.au"   -- review index (/reviews)
+local DEFAULT_SIGNIN = "https://discusser.feverest.workers.dev" -- shared sign-in Worker
+local DEFAULT_CLIENT_ID = "Iv23liLNA0bBYs7JayJ2"                -- its GitHub App (OPR coordinator)
 local DEFAULT_CATEGORY = "Reviews"
 
 local S = {
@@ -61,6 +63,25 @@ local function git_commit()
   return out:match("^%x+$") and out or nil
 end
 
+-- The repository's numeric id, which sign-in binds the token to. Taken from
+-- `repo-id:` when given, else looked up from the GitHub API at render time.
+local function repo_id(r, repo)
+  local given = text(r["repo-id"])
+  if given then
+    local n = math.tointeger(tonumber(given))
+    if n and n > 0 then return n end
+    quarto.log.warning("reviewer: `repo-id` must be a positive whole number, got " .. given)
+    return nil
+  end
+  local ok, _, body = pcall(pandoc.mediabag.fetch, "https://api.github.com/repos/" .. repo)
+  local j = ok and body and select(2, pcall(quarto.json.decode, body))
+  local n = type(j) == "table" and math.tointeger(j.id)
+  if n and n > 0 then return n end
+  quarto.log.warning("reviewer: could not look up the id of " .. repo
+    .. " (is it public?). Sign-in is off; set `repo-id:` to the `id` from https://api.github.com/repos/" .. repo)
+  return nil
+end
+
 local function input_file()
   local file = quarto.doc.input_file
   local dir = quarto.project and quarto.project.directory
@@ -80,11 +101,16 @@ local function config(meta)
   if pandoc.utils.type(r.strings) == "table" then
     for k, v in pairs(r.strings) do strings[k] = str(v) end
   end
+  local open = bool(r.open, true)
   return {
     repo = repo,
+    -- Only needed to take reviews, so a closed paper does no lookup.
+    repoId = open and repo_id(r, repo) or nil,
     category = text(r.category) or DEFAULT_CATEGORY,
     service = (text(r.service) or DEFAULT_SERVICE):gsub("/+$", ""),
-    open = bool(r.open, true),
+    signin = (text(r.signin) or DEFAULT_SIGNIN):gsub("/+$", ""),
+    clientId = text(r["client-id"]) or DEFAULT_CLIENT_ID,
+    open = open,
     guide = text(r.guide),
     strings = next(strings) and strings or nil,
     paper = {

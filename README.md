@@ -24,8 +24,15 @@ reviewer:
   # version: "1.2"          # paper version (default: document `version:`)
   # open: false             # stop taking reviews
   # guide: https://…        # "how to review" link
-  # service: https://…      # your own token worker
+  # repo-id: 123456789      # numeric repo id (default: looked up at render time)
+  # service: https://…      # review index worker (see worker/)
+  # signin: https://…       # sign-in worker (default: the shared one)
+  # client-id: Iv23…        # its GitHub App's client ID
 ```
+
+The repository's numeric id is looked up from the GitHub API on each render.
+Set `repo-id:` (the `id` from `https://api.github.com/repos/OWNER/NAME`) to
+render offline or to avoid GitHub's unauthenticated rate limit.
 
 `reviewer: false` in a document's front matter turns it off for that page.
 
@@ -34,14 +41,19 @@ reviewer:
 1. Make the repository public and enable **Discussions**, with a category
    named as in `category:` (an *Announcement*-type category won't work,
    because only maintainers can post there).
-2. Install the **quarto-reviewer** GitHub App on the repository.
-3. List the site's origin so the token worker will return sign-ins to it:
+2. Install the **OPR coordinator** GitHub App on the repository.
+3. List the site's origin so the sign-in worker will return sign-ins to it,
+   in `.github/peer-review.json` on the default branch:
 
-   ```yaml
-   # .github/quarto-reviewer.yml
-   origins:
-     - https://owner.github.io
+   ```json
+   { "origins": ["https://owner.github.io"] }
    ```
+
+   Scheme and host (and port) only, no path. `https:` only, except
+   `http://localhost:PORT` and `http://127.0.0.1:PORT` for previews; the port
+   must match exactly, so preview with a fixed port
+   (`quarto preview --port 4200`) and list that. Changes take up to 5 minutes
+   to be seen.
 4. Optional: copy [`templates/reviewer-labels.yml`](templates/reviewer-labels.yml)
    to `.github/workflows/` to label each review with its recommendation.
 
@@ -51,12 +63,22 @@ A recommendation (accept, minor or major revision, reject), a competing-interest
 declaration, and free-form Markdown. The paper's version, render commit and
 date are added automatically. Drafts are saved in the browser until submitted.
 
-## Token worker
+## Sign-in
 
 GitHub sign-in needs a small server-side step: exchanging the OAuth code
-uses the App's client secret. [`worker/`](worker/) is a stateless Cloudflare
-Worker that does only that; everything else runs in the reader's browser
-against the GitHub API. See [`worker/README.md`](worker/README.md) to run your own.
+uses the App's client secret. By default the extension uses a shared,
+stateless sign-in worker (`signin:`). It only returns sign-ins to origins the
+repository lists in `.github/peer-review.json`, and the token it hands out is
+limited to that one repository. Tokens last 8 hours; after that the reader
+signs in again (usually without a prompt), and their draft is kept.
+Everything else runs in the reader's browser against the GitHub API.
+
+## Review index worker
+
+The banner's "Reviewed by …" list comes from `GET /reviews` on `service:`,
+served by [`worker/`](worker/) with the GitHub App's private key. See
+[`worker/README.md`](worker/README.md) to run your own. Its `/auth/*` routes
+are no longer used by the extension.
 
 ## Development
 

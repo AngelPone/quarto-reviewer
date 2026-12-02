@@ -1,5 +1,11 @@
 # quarto-reviewer token worker
 
+> **Sign-in has moved.** The extension now signs readers in through the shared
+> sign-in worker (`signin:`, see the main README) and only calls `GET /reviews`
+> here. The `/auth/*` routes below are no longer used. Because paper repos now
+> install the **OPR coordinator** app, `GITHUB_APP_ID` and
+> `GITHUB_APP_PRIVATE_KEY` must be that app's for `/reviews` to work.
+
 A stateless Cloudflare Worker that does only what needs the GitHub App client
 secret: the OAuth code→token exchange and token refresh. Everything else runs in
 the reader's browser against `api.github.com`. Nothing is stored.

@@ -66,6 +66,9 @@
     signInWhy: "Reviews are posted as GitHub Discussions under your account. Your draft is kept.",
     signInDenied: "Sign-in was cancelled.",
     signInFailed: "Sign-in failed ({error}).",
+    signInRetry: "Sign-in did not complete. Please try again.",
+    signInScope: "Sign-in could not be limited to {repo}. The reviewer app may not be installed there; ask the authors to check.",
+    signInOrigin: "This site ({origin}) is not listed in .github/peer-review.json in {repo}. Ask the authors to add it.",
     signInAgain: "Your GitHub sign-in has expired. Sign in again to continue; your draft is kept.",
     noService: "Sign-in is not configured for this site.",
     noStorage: "This browser is not saving your draft. Keep this tab open until you post.",
@@ -85,7 +88,7 @@
   var REVIEW_MARKER = "<!-- quarto-reviewer:review -->";
   var MIN_LENGTH = 100;
   var QUOTE_LENGTH = 200;
-  var REFRESH_MARGIN = 2 * 60 * 1000;
+  var EXPIRY_MARGIN = 60 * 1000; // treat a token as expired a minute early
   var SHEET = "(max-width: 991.98px)";
   var GH_API = "https://api.github.com";
   var KEY = "quarto-reviewer:";
@@ -300,97 +303,163 @@
   }
 
   // ---- Auth -------------------------------------------------------------------
-  // The worker returns #rv-token=…&rv-refresh=…&rv-expires=<ms>&rv-login=… (or #rv-error=…).
+  // Sign-in goes through the shared sign-in Worker (`signin:`). GitHub sends the
+  // reader to <signin>/callback, which checks that this page's origin is listed in
+  // the repo's .github/peer-review.json and returns here with
+  // ?pr_code=…&pr_state=…&pr_ticket=… (or ?pr_error=…&pr_state=…). The page then
+  // swaps the code at <signin>/token for a token that can reach only `repo`.
+  // Tokens last 8 hours and are not refreshed: the reader signs in again, which is
+  // usually a silent round trip through GitHub. The draft is kept throughout.
   var signInError = null;
   var authLost = false;
+  var PR_PARAMS = ["pr_code", "pr_state", "pr_ticket", "pr_error"];
 
-  function expiresAt(v) {
-    var n = Number(v);
-    if (!n) return null;
-    if (n < 1e11) n = n < 1e9 ? Date.now() + n * 1000 : n * 1000; // seconds, as a duration or an epoch
-    return n;
+  function b64u(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
+  function fromB64u(s) {
+    var bin = atob(String(s).replace(/-/g, "+").replace(/_/g, "/"));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function randomB64u(n) { return b64u(window.crypto.getRandomValues(new Uint8Array(n))); }
 
-  function takeAuthFromUrl() {
-    var h = window.location.hash;
-    if (!/^#rv-(token|error)=/.test(h)) return false;
-    var q = new URLSearchParams(h.slice(1));
-    var fresh = false;
-    if (q.get("rv-token")) {
-      save("auth", { token: q.get("rv-token"), refresh: q.get("rv-refresh") || null, expires: expiresAt(q.get("rv-expires")), login: q.get("rv-login") || "" });
-      authLost = false;
-      fresh = true;
-    } else signInError = q.get("rv-error") || "denied";
+  // The PKCE verifier and the nonce live in this tab only, for one round trip.
+  function pending(k, v) {
     try {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    } catch (e) {
-      window.location.hash = "";
-    }
-    return fresh;
+      if (v === undefined) return window.sessionStorage.getItem(KEY + k);
+      if (v === null) window.sessionStorage.removeItem(KEY + k);
+      else window.sessionStorage.setItem(KEY + k, v);
+    } catch (e) { /* blocked: the return then fails with a state error */ }
+    return null;
   }
+
+  function signinUrl(route) { return config.signin.replace(/\/$/, "") + route; }
+  function canSignIn() {
+    return !!(config.signin && config.clientId && config.repoId && window.fetch
+      && window.crypto && window.crypto.subtle && window.TextEncoder && window.URL);
+  }
+
+  // A token reaches one repository, so each repository has its own sign-in.
+  function authKey() { return "auth:" + repoName().toLowerCase(); }
 
   function getAuth() {
-    var a = load("auth", null);
-    return a && typeof a === "object" && a.token ? a : null;
+    var a = load(authKey(), null);
+    if (!a || typeof a !== "object" || !a.token) return null;
+    if (a.expires && a.expires - Date.now() < EXPIRY_MARGIN) {
+      save(authKey(), null);
+      authLost = true;
+      return null;
+    }
+    return a;
   }
   function signedIn() { return !!getAuth(); }
   function myLogin() { var a = getAuth(); return a ? a.login : ""; }
 
-  function signInHref() {
-    return service("/auth/login") + "?repo=" + encodeURIComponent(repoName())
-      + "&return=" + encodeURIComponent(window.location.href.split("#")[0]);
+  // Off to GitHub; back on this page in reviewer mode.
+  function signIn(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (!canSignIn()) return;
+    flushDraft();
+    var verifier = randomB64u(32);
+    var nonce = randomB64u(16);
+    pending("verifier", verifier);
+    pending("nonce", nonce);
+    window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)).then(function (hash) {
+      var back = new URL(window.location.href);
+      PR_PARAMS.forEach(function (k) { back.searchParams.delete(k); });
+      back.searchParams.set("review", "1");
+      var state = b64u(new TextEncoder().encode(JSON.stringify({
+        repo: repoName(), repo_id: config.repoId, return_to: back.toString(), nonce: nonce,
+      })));
+      var u = new URL("https://github.com/login/oauth/authorize");
+      u.searchParams.set("client_id", config.clientId);
+      u.searchParams.set("redirect_uri", signinUrl("/callback"));
+      u.searchParams.set("state", state);
+      u.searchParams.set("code_challenge", b64u(new Uint8Array(hash)));
+      u.searchParams.set("code_challenge_method", "S256");
+      u.searchParams.set("allow_signup", "true");
+      window.location.assign(u.toString());
+    });
+  }
+
+  // Back from GitHub: take the pr_* parameters off the address at once, then
+  // swap the code for a token. Resolves to true when the reader is now signed in;
+  // otherwise signInError says why.
+  function completeSignIn() {
+    var url = new URL(window.location.href);
+    if (!url.searchParams.has("pr_state")) return Promise.resolve(false);
+    var p = {};
+    PR_PARAMS.forEach(function (k) { p[k] = url.searchParams.get(k); url.searchParams.delete(k); });
+    try { window.history.replaceState(null, "", url); } catch (e) { /* file:// */ }
+
+    var nonce = pending("nonce");
+    var verifier = pending("verifier");
+    pending("nonce", null);
+    pending("verifier", null);
+    function fail(code) {
+      signInError = code;
+      return false;
+    }
+
+    var state = null;
+    try { state = JSON.parse(new TextDecoder().decode(fromB64u(p.pr_state))); } catch (e) { /* below */ }
+    if (!state || !nonce || state.nonce !== nonce) return Promise.resolve(fail("state"));
+    if (p.pr_error) return Promise.resolve(fail(p.pr_error === "access_denied" ? "denied" : p.pr_error));
+    if (!p.pr_code || !p.pr_ticket || !verifier || !canSignIn()
+      || state.repo !== repoName() || state.repo_id !== config.repoId) {
+      return Promise.resolve(fail("state"));
+    }
+
+    var t = null;
+    return fetch(signinUrl("/token"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: p.pr_code, code_verifier: verifier, repo: state.repo, repo_id: state.repo_id, ticket: p.pr_ticket }),
+    })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok || !j.access_token) throw { code: j.error || "http_" + r.status };
+          t = j;
+          // Who signed in, for the banner and to tell their review apart.
+          return fetch(GH_API + "/user", {
+            headers: { Authorization: "Bearer " + j.access_token, Accept: "application/vnd.github+json" },
+          }).then(function (u) { return u.ok ? u.json() : {}; }, function () { return {}; });
+        });
+      })
+      .then(function (u) {
+        save(authKey(), {
+          token: t.access_token,
+          expires: Date.now() + (Number(t.expires_in) || 8 * 3600) * 1000,
+          login: (u && u.login) || "",
+        });
+        authLost = false;
+        return true;
+      })
+      .catch(function (e) { return fail(e && e.code ? e.code : "network"); });
   }
 
   // Signing out also ends reviewer mode. The draft is kept for next time.
   function signOut() {
-    save("auth", null);
+    save(authKey(), null);
     setMode(false);
   }
 
-  // GitHub refused the token, or it could not be refreshed: sign in again. The draft stays.
+  // GitHub refused the token, or it expired: sign in again. The draft stays.
   function lostAuth() {
-    save("auth", null);
+    save(authKey(), null);
     authLost = true;
     updateBanner();
     renderPanel();
   }
 
-  // A usable access token, refreshed when it has under two minutes left.
-  // Rejects with {signin: true} when the reader must sign in again.
-  var refreshing = null;
+  // A usable access token. Rejects with {signin: true} when the reader must sign in again.
   function ensureToken() {
     var a = getAuth();
-    if (!a) return Promise.reject({ signin: true });
-    if (!a.expires || a.expires - Date.now() > REFRESH_MARGIN) return Promise.resolve(a.token);
-    if (!a.refresh || !config.service) {
-      return a.expires > Date.now() ? Promise.resolve(a.token) : Promise.reject({ signin: true });
-    }
-    if (!refreshing) {
-      refreshing = refresh(a).then(function (t) { refreshing = null; return t; }, function (e) { refreshing = null; throw e; });
-    }
-    return refreshing;
-  }
-
-  function refresh(a) {
-    return fetch(service("/auth/refresh"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ repo: repoName(), refresh_token: a.refresh }),
-    })
-      .then(function (r) {
-        if (!r.ok) throw { signin: true };
-        return r.json().catch(function () { return {}; });
-      }, function () {
-        // Offline: the current token may still work for a little while.
-        if (a.expires > Date.now()) return { keep: true };
-        throw { network: true };
-      })
-      .then(function (j) {
-        if (j.keep) return a.token;
-        if (!j.access_token) throw { signin: true };
-        save("auth", { token: j.access_token, refresh: j.refresh_token || a.refresh, expires: expiresAt(j.expires), login: a.login });
-        return j.access_token;
-      });
+    return a ? Promise.resolve(a.token) : Promise.reject({ signin: true });
   }
 
   // POST to the GitHub API as the reader. A 401 means signing in again.
@@ -475,7 +544,7 @@
   window.addEventListener("storage", function (ev) {
     if (!config || !ev.key) return;
     if (ev.key === KEY + "review" && ev.newValue === null && isOn()) return stop();
-    if (ev.key === KEY + "auth" && isOn()) {
+    if (ev.key === KEY + authKey() && isOn()) {
       updateBanner();
       return renderPanel();
     }
@@ -623,24 +692,31 @@
     form.discard.hidden = revert ? sameValues(v, d.posted) : valuesEmpty(v);
   }
 
+  function signInMessage(code) {
+    var vars = { repo: repoName(), origin: window.location.origin, error: code };
+    if (code === "denied") return S.signInDenied;
+    if (code === "scope_check_failed") return fill(S.signInScope, vars);
+    if (code === "origin_not_declared") return fill(S.signInOrigin, vars);
+    if (code === "bad_verification_code" || code === "invalid_ticket" || code === "state") return S.signInRetry;
+    return fill(S.signInFailed, vars);
+  }
+
   // Shown instead of the form while signed out (sign-in cancelled, expired, or
   // signed out). The draft is kept and comes back after signing in.
   function signInBox() {
     var box = el("div", { class: "rv-panel-body" });
     if (signInError) {
-      box.appendChild(el("p", { class: "rv-error", role: "alert" }, [
-        signInError === "denied" ? S.signInDenied : fill(S.signInFailed, { error: signInError }),
-      ]));
+      box.appendChild(el("p", { class: "rv-error", role: "alert" }, [signInMessage(signInError)]));
       signInError = null;
     } else if (authLost) {
       box.appendChild(el("p", { class: "rv-error", role: "alert" }, [S.signInAgain]));
     }
-    if (!config.service) {
+    if (!canSignIn()) {
       box.appendChild(el("p", { class: "rv-error", role: "alert" }, [S.noService]));
       return box;
     }
     box.appendChild(el("div", { class: "rv-login" }, [
-      el("a", { class: "btn btn-sm btn-dark", href: signInHref() }, [S.signIn]),
+      el("a", { class: "btn btn-sm btn-dark", href: "#", role: "button", onclick: signIn }, [S.signIn]),
       el("small", { class: "rv-login-why" }, [" " + S.signInWhy]),
     ]));
     return box;
@@ -1224,7 +1300,7 @@
   function start(fromClick, focus) {
     document.body.classList.add("rv-review-on");
     updateToggleText();
-    if (!signedIn() && fromClick && config.service) return window.location.assign(signInHref());
+    if (!signedIn() && fromClick && canSignIn()) return signIn();
     attachBlocks();
     updateBanner();
     renderPanel();
@@ -1254,11 +1330,13 @@
     S = {};
     for (var k in STRINGS) S[k] = STRINGS[k];
     for (k in config.strings || {}) S[k] = config.strings[k];
-    var fresh = takeAuthFromUrl();
+    var signingIn = completeSignIn();
     fetchReviews();
     if (config.open === false) return; // closed: the banner has no call to action
     toggleLinks();
-    if (reviewRequested()) start(false, fresh);
+    signingIn.then(function (fresh) {
+      if (reviewRequested()) start(false, fresh || !!signInError);
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
