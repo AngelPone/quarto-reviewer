@@ -314,11 +314,36 @@ async function listReviews(env: Env, repo: string, category: string, file: strin
   return { count: reviewers.length, reviewers };
 }
 
+/** Public repository facts the configurator needs: numeric id and discussion categories. */
+async function categories(url: URL, env: Env): Promise<Response> {
+  const h = { 'Access-Control-Allow-Origin': '*' };
+  const repo = url.searchParams.get('repo') ?? '';
+  if (!REPO_RE.test(repo)) return json(400, { error: 'invalid repo' }, h);
+  try {
+    const token = await installToken(env, repo);
+    const [owner, name] = repo.split('/');
+    const j = await gh(token, 'POST', '/graphql', {
+      query: 'query($o:String!,$n:String!){repository(owner:$o,name:$n){databaseId isPrivate hasDiscussionsEnabled discussionCategories(first:50){nodes{name slug emoji description}}}}',
+      variables: { o: owner, n: name },
+    });
+    const r = j.data?.repository;
+    if (!r || r.isPrivate) throw new GhError(404, `${repo} is not a public repository`);
+    return json(200, { repo, repoId: r.databaseId, discussions: r.hasDiscussionsEnabled, categories: r.discussionCategories.nodes }, { ...h, 'Cache-Control': 'no-store' });
+  } catch (e) {
+    if (e instanceof GhError && e.status === 404) {
+      tokens.delete(repo);
+      return json(404, { error: `not found: ${repo} must be public with the GitHub App installed` }, h);
+    }
+    console.error(`categories ${repo}: ${(e as Error).message}`);
+    return json(502, { error: 'GitHub error' }, h);
+  }
+}
+
 async function reviews(url: URL, env: Env): Promise<Response> {
   const h = { 'Access-Control-Allow-Origin': '*' };
   const repo = url.searchParams.get('repo') ?? '';
   const file = url.searchParams.get('file') ?? '';
-  const category = url.searchParams.get('category') || 'Reviews';
+  const category = url.searchParams.get('category') || 'General';
   if (!REPO_RE.test(repo)) return json(400, { error: 'invalid repo' }, h);
   if (!file || file.length > 300 || !FILE_RE.test(file)) return json(400, { error: 'invalid file' }, h);
   if (!CAT_RE.test(category)) return json(400, { error: 'invalid category' }, h);
@@ -351,6 +376,7 @@ export default {
       }
       if (url.pathname === '/healthz' && req.method === 'GET') return new Response('ok', { headers: { 'Content-Type': 'text/plain' } });
       if (url.pathname === '/reviews' && req.method === 'GET') return await reviews(url, env);
+      if (url.pathname === '/categories' && req.method === 'GET') return await categories(url, env);
       if (url.pathname === '/auth/login' && req.method === 'GET') return await login(url, env);
       if (url.pathname === '/auth/callback' && req.method === 'GET') return await callback(url, env);
       if (url.pathname === '/auth/refresh' && req.method === 'POST') return await refresh(req, env);

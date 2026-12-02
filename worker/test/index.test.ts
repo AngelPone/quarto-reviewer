@@ -177,3 +177,21 @@ test('reviews: validates repo and file', async () => {
   assert.equal((await call('/reviews?repo=o/r&file=../x.qmd')).status, 400);
   assert.equal((await call('/reviews?repo=o/r&file=/etc/x')).status, 400);
 });
+
+test('categories: lists the repo id and discussion categories', async () => {
+  mock({
+    'https://api.github.com/repos/o/r/installation': () => Response.json({ id: 7 }),
+    'https://api.github.com/app/installations/7/access_tokens': () => Response.json({ token: 'it', expires_at: new Date(Date.now() + 3600_000).toISOString() }),
+    'https://api.github.com/graphql': () => Response.json({ data: { repository: { databaseId: 42, isPrivate: false, hasDiscussionsEnabled: true, discussionCategories: { nodes: [{ name: 'General', slug: 'general', emoji: ':speech_balloon:', description: '' }] } } } }),
+  });
+  const r = await call('/categories?repo=o/r');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  const j: any = await r.json();
+  assert.equal(j.repoId, 42);
+  assert.deepEqual(j.categories.map((c: any) => c.name), ['General']);
+});
+
+test('categories: validates repo', async () => {
+  assert.equal((await call('/categories?repo=bad')).status, 400);
+});
