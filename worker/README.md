@@ -1,4 +1,4 @@
-# quarto-reviewer token worker
+# quarto-opr token worker
 
 > **Sign-in has moved.** The extension now signs readers in through the shared
 > sign-in worker (`signin:`, see the main README) and only calls `GET /reviews`
@@ -50,7 +50,7 @@ allowed for every repo. `http://localhost:*` and `http://127.0.0.1:*` are always
 ## Per-repo origins
 
 Each paper repo (public) lists the sites that may sign readers in, in
-`.github/quarto-reviewer.yml` on its default branch:
+`.github/quarto-opr.yml` on its default branch:
 
 ```yaml
 origins:

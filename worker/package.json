@@ -1,5 +1,5 @@
 {
-  "name": "quarto-reviewer-worker",
+  "name": "quarto-opr-worker",
   "private": true,
   "type": "module",
   "scripts": {

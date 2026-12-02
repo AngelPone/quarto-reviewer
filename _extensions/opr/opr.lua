@@ -1,8 +1,8 @@
--- quarto-reviewer filter: writes the page's review configuration into <head>
+-- quarto-opr filter: writes the page's review configuration into <head>
 -- as JSON, renders the peer-review banner, and loads the reviewer-mode assets.
 -- review.js reads the JSON config and the rv-block ids written here.
 
-local DEFAULT_SERVICE = "https://reviewer.nectric.com.au"   -- review index (/reviews)
+local DEFAULT_SERVICE = "https://opr.nectric.com.au"   -- review index (/reviews)
 local DEFAULT_SIGNIN = "https://opr.feverest.workers.dev" -- shared sign-in Worker
 local DEFAULT_CLIENT_ID = "Iv23liLNA0bBYs7JayJ2"                -- its GitHub App (OPR coordinator)
 local DEFAULT_CATEGORY = "General"
@@ -70,14 +70,14 @@ local function repo_id(r, repo)
   if given then
     local n = math.tointeger(tonumber(given))
     if n and n > 0 then return n end
-    quarto.log.warning("reviewer: `repo-id` must be a positive whole number, got " .. given)
+    quarto.log.warning("opr: `repo-id` must be a positive whole number, got " .. given)
     return nil
   end
   local ok, _, body = pcall(pandoc.mediabag.fetch, "https://api.github.com/repos/" .. repo)
   local j = ok and body and select(2, pcall(quarto.json.decode, body))
   local n = type(j) == "table" and math.tointeger(j.id)
   if n and n > 0 then return n end
-  quarto.log.warning("reviewer: could not look up the id of " .. repo
+  quarto.log.warning("opr: could not look up the id of " .. repo
     .. " (is it public?). Sign-in is off; set `repo-id:` to the `id` from https://api.github.com/repos/" .. repo)
   return nil
 end
@@ -90,11 +90,11 @@ local function input_file()
 end
 
 local function config(meta)
-  local r = meta.reviewer
+  local r = meta.opr
   if r == nil or r == false or pandoc.utils.type(r) ~= "table" then return nil end
   local repo = text(r.repo)
   if not repo or not repo:match("^[%w-]+/[%w._-]+$") then
-    if repo then quarto.log.warning("reviewer: `repo` must be owner/name, got " .. repo) end
+    if repo then quarto.log.warning("opr: `repo` must be owner/name, got " .. repo) end
     return nil
   end
   local strings = {}
@@ -225,14 +225,14 @@ return {
       local c = config(doc.meta)
       if not c then return nil end
       quarto.doc.add_html_dependency({
-        name = "quarto-reviewer",
+        name = "quarto-opr",
         version = "0.1.0",
         scripts = { "review.js" },
         stylesheets = { "review.css" },
       })
       -- "</" is escaped so the JSON cannot close its script element.
       local json = quarto.json.encode(c):gsub("</", "<\\/")
-      quarto.doc.include_text("in-header", '<script type="application/json" id="reviewer-config">' .. json .. "</script>")
+      quarto.doc.include_text("in-header", '<script type="application/json" id="opr-config">' .. json .. "</script>")
       doc.blocks = tag_blocks(doc.blocks)
       place(doc.blocks, banner(c))
       return doc

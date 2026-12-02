@@ -1,10 +1,10 @@
-title: reviewer
+title: opr
 author: Mitchell O'Hara-Wild
 version: 0.1.0
 quarto-required: ">=1.4.0"
-# Setup: list `reviewer` under `filters:` and add a `reviewer:` block (with
+# Setup: list `opr` under `filters:` and add a `opr:` block (with
 # `repo:`) to _quarto.yml or a document's front matter. The filter does nothing
 # without one, and nothing outside HTML formats.
 contributes:
   filters:
-    - reviewer.lua
+    - opr.lua

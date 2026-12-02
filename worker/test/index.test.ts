@@ -45,7 +45,7 @@ test('login rejects a bad repo', async () => {
 });
 
 test('login allows origins from the repo file', async () => {
-  mock({ 'https://raw.githubusercontent.com/o/r/HEAD/.github/quarto-reviewer.yml': () => new Response('origins:\n  - "https://other.example/"\n') });
+  mock({ 'https://raw.githubusercontent.com/o/r/HEAD/.github/quarto-opr.yml': () => new Response('origins:\n  - "https://other.example/"\n') });
   assert.equal((await call(loginPath('https://other.example/p'))).status, 302);
 });
 
@@ -137,7 +137,7 @@ test('parseOrigins', () => {
   assert.deepEqual(parseOrigins('x: 1'), []);
 });
 
-const meta = (file: string, rec = 'minor') => `<!-- quarto-reviewer ${JSON.stringify({ v: 1, file, recommendation: rec })} -->\n| | |\n`;
+const meta = (file: string, rec = 'minor') => `<!-- quarto-opr ${JSON.stringify({ v: 1, file, recommendation: rec })} -->\n| | |\n`;
 const node = (n: number, login: string, body: string, updatedAt = '2026-01-01T00:00:00Z') => ({ number: n, url: `https://github.com/o/r/discussions/${n}`, updatedAt, body, author: { login, avatarUrl: `https://a/${login}` } });
 function ghMock(nodes: unknown[], opts: { installed?: boolean; cats?: unknown[] } = {}) {
   mock({

@@ -1,11 +1,11 @@
 project:
   type: default
 
-reviewer:
+opr:
   repo: mitchelloharawild/quarto-reviewer-test
   category: Reviews
   service: http://localhost:8787   # `npm run dev` in worker/
   version: "0.1"
 
 filters:
-  - reviewer
+  - opr

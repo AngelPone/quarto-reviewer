@@ -1,4 +1,4 @@
-// Stateless GitHub App worker for quarto-reviewer: the OAuth code->token
+// Stateless GitHub App worker for quarto-opr: the OAuth code->token
 // exchange and refresh (they need the client secret), and a public, cached
 // review index per paper (installation token). Writing reviews happens in the
 // browser against api.github.com with the reader's own token.
@@ -12,7 +12,7 @@ export interface Env {
   GITHUB_APP_PRIVATE_KEY: string; // PKCS#8 PEM; `\n` escapes allowed
 }
 
-const UA = 'quarto-reviewer-worker';
+const UA = 'quarto-opr-worker';
 const REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 const STATE_TTL = 600_000;
 const ORIGINS_TTL = 300;
@@ -109,7 +109,7 @@ export function parseOrigins(yml: string): string[] {
 }
 
 async function repoOrigins(repo: string): Promise<string[]> {
-  const url = `https://raw.githubusercontent.com/${repo}/HEAD/.github/quarto-reviewer.yml`;
+  const url = `https://raw.githubusercontent.com/${repo}/HEAD/.github/quarto-opr.yml`;
   const cache: Cache | undefined = typeof caches !== 'undefined' ? (caches as any).default : undefined;
   const hit = await cache?.match(url).catch(() => undefined);
   if (hit) return hit.json();
@@ -165,7 +165,7 @@ async function login(url: URL, env: Env): Promise<Response> {
     return html(400, 'Cannot sign in', '<p>Missing or invalid return address.</p>');
   }
   if (!/^https?:$/.test(back.protocol) || !(await allowed(env, repo, back.origin))) {
-    return html(403, 'Cannot sign in', `<p><code>${esc(back.origin)}</code> is not an allowed origin for <code>${esc(repo)}</code>. Add it to <code>origins:</code> in <code>.github/quarto-reviewer.yml</code> in that repository.</p>`);
+    return html(403, 'Cannot sign in', `<p><code>${esc(back.origin)}</code> is not an allowed origin for <code>${esc(repo)}</code>. Add it to <code>origins:</code> in <code>.github/quarto-opr.yml</code> in that repository.</p>`);
   }
   back.hash = '';
   const state = await seal(env.STATE_KEY, { ret: back.toString(), repo, exp: Date.now() + STATE_TTL });
@@ -280,7 +280,7 @@ async function installToken(env: Env, repo: string): Promise<string> {
   return t.token;
 }
 
-const META_RE = /^\s*<!--\s*quarto-reviewer\s+(\{.*?\})\s*-->/;
+const META_RE = /^\s*<!--\s*quarto-opr\s+(\{.*?\})\s*-->/;
 
 async function listReviews(env: Env, repo: string, category: string, file: string) {
   const token = await installToken(env, repo);

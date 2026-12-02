@@ -1,10 +1,10 @@
-// quarto-reviewer: the banner's review count, and reviewer mode: sign in with
+// quarto-opr: the banner's review count, and reviewer mode: sign in with
 // GitHub, write a review in a side panel beside the paper, quote paragraphs into
 // it, and post or update it as a GitHub Discussion.
 (function () {
   "use strict";
 
-  // Every reader-facing string; `reviewer: strings:` in the page config overrides any of them.
+  // Every reader-facing string; `opr: strings:` in the page config overrides any of them.
   var STRINGS = {
     stateReviewed: "Reviewed",
     reviewedBy: "Reviewed by {names}",
@@ -67,14 +67,14 @@
     signInDenied: "Sign-in was cancelled.",
     signInFailed: "Sign-in failed ({error}).",
     signInRetry: "Sign-in did not complete. Please try again.",
-    signInScope: "Sign-in could not be limited to {repo}. The reviewer app may not be installed there; ask the authors to check.",
+    signInScope: "Sign-in could not be limited to {repo}. The opr app may not be installed there; ask the authors to check.",
     signInOrigin: "This site ({origin}) is not listed in .github/peer-review.json in {repo}. Ask the authors to add it.",
     signInAgain: "Your GitHub sign-in has expired. Sign in again to continue; your draft is kept.",
     noService: "Sign-in is not configured for this site.",
     noStorage: "This browser is not saving your draft. Keep this tab open until you post.",
     kept: "Your draft is kept.",
     errNetwork: "Could not reach GitHub. Check your connection and try again.",
-    errNoAccess: "The reviewer app is not installed on {repo}, or your account cannot post there. Ask the authors to check the app installation.",
+    errNoAccess: "The opr app is not installed on {repo}, or your account cannot post there. Ask the authors to check the app installation.",
     errNoRepo: "The repository {repo} was not found.",
     errDisabled: "Discussions are turned off in {repo}. Ask the authors to turn them on.",
     errNoCategory: "{repo} has no “{category}” discussion category (available: {available}).",
@@ -85,13 +85,13 @@
   var RECS = ["accept", "minor", "major", "reject"];
   // The Discussion body is a fixed format for tooling, so it is not translated.
   var REC_BODY = { accept: "Accept", minor: "Minor revision", major: "Major revision", reject: "Reject" };
-  var REVIEW_MARKER = "<!-- quarto-reviewer:review -->";
+  var REVIEW_MARKER = "<!-- quarto-opr:review -->";
   var MIN_LENGTH = 100;
   var QUOTE_LENGTH = 200;
   var EXPIRY_MARGIN = 60 * 1000; // treat a token as expired a minute early
   var SHEET = "(max-width: 991.98px)";
   var GH_API = "https://api.github.com";
-  var KEY = "quarto-reviewer:";
+  var KEY = "quarto-opr:";
 
   var config = null;
   var S = STRINGS;
@@ -252,7 +252,7 @@
         reviews = { count: Number(j.count) || 0, reviewers: Array.isArray(j.reviewers) ? j.reviewers : [] };
         showReviews();
       })
-      .catch(function (e) { if (window.console) console.info("quarto-reviewer: no review index", e); });
+      .catch(function (e) { if (window.console) console.info("quarto-opr: no review index", e); });
   }
 
   // The index is cached by the worker, so a review posted here is added locally.
@@ -1047,7 +1047,7 @@
   function parseBody(body) {
     body = String(body || "").replace(/\r\n/g, "\n");
     var meta = null;
-    var m = /<!--\s*quarto-reviewer\s+(\{[\s\S]*?\})\s*-->/.exec(body);
+    var m = /<!--\s*quarto-opr\s+(\{[\s\S]*?\})\s*-->/.exec(body);
     if (m) { try { meta = JSON.parse(m[1]); } catch (e) { meta = null; } }
     var i = body.indexOf(REVIEW_MARKER);
     var text = i === -1 ? "" : body.slice(i + REVIEW_MARKER.length).replace(/^\s*\n/, "").replace(/\s+$/, "");
@@ -1067,7 +1067,7 @@
     searching = true;
     updateStatus();
     var want = category().toLowerCase();
-    gql(QUERY_SEARCH, { q: "repo:" + repoName() + " author:" + login + " in:body quarto-reviewer" })
+    gql(QUERY_SEARCH, { q: "repo:" + repoName() + " author:" + login + " in:body quarto-opr" })
       .then(function (res) {
         var remembered = myDiscussion();
         var found = ((res.search && res.search.nodes) || []).filter(function (n) {
@@ -1087,7 +1087,7 @@
         searching = false;
         updateStatus();
         if (e && e.signin) return lostAuth();
-        if (window.console) console.warn("quarto-reviewer: could not look for an earlier review", e);
+        if (window.console) console.warn("quarto-opr: could not look for an earlier review", e);
       });
   }
 
@@ -1149,7 +1149,7 @@
         }
         form.error.textContent = msg + " " + S.kept;
         form.error.hidden = false;
-        if (window.console) console.warn("quarto-reviewer: submit failed", e);
+        if (window.console) console.warn("quarto-opr: submit failed", e);
       });
   }
 
@@ -1181,7 +1181,7 @@
         return gql(COMMENT, { input: { discussionId: disc.id, body: changeNote(posted, values) } })
           .catch(function (e) {
             if (e && e.signin) throw e;
-            if (window.console) console.warn("quarto-reviewer: the review was updated, but the change note was not posted", e);
+            if (window.console) console.warn("quarto-opr: the review was updated, but the change note was not posted", e);
           })
           .then(function () { return updated; });
       });
@@ -1243,7 +1243,7 @@
     var title = cell(paperTitle()).replace(/([\[\]])/g, "\\$1");
     var href = url.replace(/[()\s]/g, function (c) { return c === "(" ? "%28" : c === ")" ? "%29" : "%20"; });
     var lines = [
-      "<!-- quarto-reviewer " + json + " -->",
+      "<!-- quarto-opr " + json + " -->",
       "| | |",
       "|---|---|",
       "| **Paper** | [" + title + "](" + href + ") |",
@@ -1318,12 +1318,12 @@
 
   function init() {
     // The script loads in <head>; the config is read once the page is parsed.
-    var node = document.getElementById("reviewer-config");
+    var node = document.getElementById("opr-config");
     if (!node) return;
     try {
       config = JSON.parse(node.textContent);
     } catch (e) {
-      if (window.console) console.warn("quarto-reviewer: unreadable config", e);
+      if (window.console) console.warn("quarto-opr: unreadable config", e);
       return;
     }
     if (!config || !config.repo) return;

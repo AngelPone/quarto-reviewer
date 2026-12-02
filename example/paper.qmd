@@ -1,5 +1,5 @@
 ---
-title: "A small paper for testing quarto-reviewer"
+title: "A small paper for testing quarto-opr"
 author: "Example Author"
 date: 2026-12-02
 format: html
@@ -7,7 +7,7 @@ format: html
 
 ## Introduction
 
-This document exists to exercise the reviewer extension. Render it with
+This document exists to exercise the opr extension. Render it with
 `quarto render` from this folder (after linking the extension, see the
 README) and open `paper.html` with `?review=1`.
 

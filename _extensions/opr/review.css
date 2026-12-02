@@ -1,4 +1,4 @@
-/* quarto-reviewer: banner and reviewer mode. Colours are custom properties
+/* quarto-opr: banner and reviewer mode. Colours are custom properties
    so themes can override them; never colour alone (bar width, pattern, text). */
 
 :root {

@@ -19,8 +19,8 @@ jobs:
         with:
           script: |
             const d = context.payload.discussion;
-            const m = /<!-- quarto-reviewer (\{.*?\}) -->/.exec(d.body || '');
-            if (!m) return core.info('not a quarto-reviewer review');
+            const m = /<!-- quarto-opr (\{.*?\}) -->/.exec(d.body || '');
+            if (!m) return core.info('not a quarto-opr review');
             const meta = JSON.parse(m[1]);
             const names = { accept: 'Accept', minor: 'Minor revision', major: 'Major revision', reject: 'Reject' };
             const colours = { accept: '15803d', minor: '0d9488', major: 'b45309', reject: 'b91c1c' };

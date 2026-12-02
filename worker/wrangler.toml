@@ -1,10 +1,10 @@
-name = "quarto-reviewer"
+name = "quarto-opr"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
 
 [vars]
 # Comma-separated extra origins allowed to sign in (localhost is always allowed;
-# repos can add their own in .github/quarto-reviewer.yml).
+# repos can add their own in .github/quarto-opr.yml).
 ALLOWED_ORIGINS = ""
 
 # Secrets are set with `wrangler secret put`, not here:

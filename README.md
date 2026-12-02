@@ -1,4 +1,4 @@
-# quarto-reviewer
+# quarto-opr
 
 A Quarto extension for open peer review of academic papers. Readers sign in
 with GitHub and write a review on the paper's page; each review is posted as a
@@ -10,15 +10,15 @@ Status: in development. Licence: MIT.
 ## Install
 
 ```sh
-quarto add mitchelloharawild/quarto-reviewer
+quarto add mitchelloharawild/quarto-opr
 ```
 
 ```yaml
 # _quarto.yml (or a document's front matter)
 filters:
-  - reviewer
+  - opr
 
-reviewer:
+opr:
   repo: owner/name          # repository holding the review discussions
   category: General         # discussion category (default "General"; see Configure)
   # version: "1.2"          # paper version (default: document `version:`)
@@ -34,7 +34,7 @@ The repository's numeric id is looked up from the GitHub API on each render.
 Set `repo-id:` (the `id` from `https://api.github.com/repos/OWNER/NAME`) to
 render offline or to avoid GitHub's unauthenticated rate limit.
 
-`reviewer: false` in a document's front matter turns it off for that page.
+`opr: false` in a document's front matter turns it off for that page.
 
 ## Repository setup
 
@@ -57,7 +57,7 @@ render offline or to avoid GitHub's unauthenticated rate limit.
    must match exactly, so preview with a fixed port
    (`quarto preview --port 4200`) and list that. Changes take up to 5 minutes
    to be seen.
-4. Optional: copy [`templates/reviewer-labels.yml`](templates/reviewer-labels.yml)
+4. Optional: copy [`templates/opr-labels.yml`](templates/opr-labels.yml)
    to `.github/workflows/` to label each review with its recommendation.
 
 ## What a review contains
