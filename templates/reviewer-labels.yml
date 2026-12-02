@@ -13,7 +13,6 @@ permissions:
 
 jobs:
   label:
-    if: github.event.discussion.category.name == 'Reviews'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v7

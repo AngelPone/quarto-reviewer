@@ -154,7 +154,7 @@
 
   function isOn() { return document.body.classList.contains("rv-review-on"); }
   function repoName() { return config.repo; }
-  function category() { return config.category || "Reviews"; }
+  function category() { return config.category || "General"; }
   function paper() { return config.paper || {}; }
   function paperTitle() {
     return String(paper().title || document.title || "").replace(/\s+/g, " ").trim();
