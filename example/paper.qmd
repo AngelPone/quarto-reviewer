@@ -1,0 +1,49 @@
+---
+title: "A small paper for testing quarto-reviewer"
+author: "Example Author"
+date: 2026-12-02
+format: html
+---
+
+## Introduction
+
+This document exists to exercise the reviewer extension. Render it with
+`quarto render` from this folder (after linking the extension, see the
+README) and open `paper.html` with `?review=1`.
+
+## Method
+
+Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+
+## Results
+
+Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+
+The model is
+
+$$
+y_t = \phi y_{t-1} + \varepsilon_t
+$$
+
+- First point of a list.
+- Second point.
+
+::: {.callout-note}
+A note inside a callout, which should be referenceable on its own.
+:::
+
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: A cross-referenced table {#tbl-example}
+
+See @tbl-example.
+
+```r
+fit <- lm(y ~ x)
+```
+
+## Discussion
+
+Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.
