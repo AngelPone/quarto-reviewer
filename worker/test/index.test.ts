@@ -137,8 +137,13 @@ test('parseOrigins', () => {
   assert.deepEqual(parseOrigins('x: 1'), []);
 });
 
-const meta = (file: string, rec = 'minor') => `<!-- quarto-opr ${JSON.stringify({ v: 1, file, recommendation: rec })} -->\n| | |\n`;
-const node = (n: number, login: string, body: string, updatedAt = '2026-01-01T00:00:00Z') => ({ number: n, url: `https://github.com/o/r/discussions/${n}`, updatedAt, body, author: { login, avatarUrl: `https://a/${login}` } });
+const meta = (file: string, rec = 'minor', extra: Record<string, unknown> = {}) =>
+  `<!-- quarto-opr ${JSON.stringify({ v: 1, file, recommendation: rec, ...extra })} -->\n| | |\n\n<!-- quarto-opr:review -->\n\nReview body text.\n`;
+const node = (n: number, login: string, body: string, updatedAt = '2026-01-01T00:00:00Z', replies = 0) => ({
+  number: n, url: `https://github.com/o/r/discussions/${n}`, createdAt: updatedAt, updatedAt, body,
+  comments: { totalCount: replies },
+  author: { login, avatarUrl: `https://a/${login}` },
+});
 function ghMock(nodes: unknown[], opts: { installed?: boolean; cats?: unknown[] } = {}) {
   mock({
     'https://api.github.com/repos/o/r/installation': () => (opts.installed === false ? new Response('{"message":"Not Found"}', { status: 404 }) : Response.json({ id: 7 })),
@@ -148,7 +153,13 @@ function ghMock(nodes: unknown[], opts: { installed?: boolean; cats?: unknown[] 
 }
 
 test('reviews: counts, dedupes per author and filters by file', async () => {
-  ghMock([node(5, 'ann', meta('paper.qmd', 'major')), node(4, 'bob', meta('other.qmd')), node(3, 'ann', meta('paper.qmd')), node(2, 'cy', 'no metadata'), node(1, 'dee', meta('paper.qmd', 'accept'))]);
+  ghMock([
+    node(5, 'ann', meta('paper.qmd', 'major', { coi: true, coiText: 'Advisor', version: '0.2' }), '2026-01-02T00:00:00Z', 3),
+    node(4, 'bob', meta('other.qmd')),
+    node(3, 'ann', meta('paper.qmd')),
+    node(2, 'cy', 'no metadata'),
+    node(1, 'dee', meta('paper.qmd', 'accept')),
+  ]);
   const r = await call('/reviews?repo=o/r&file=paper.qmd&category=reviews');
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('access-control-allow-origin'), '*');
@@ -156,6 +167,11 @@ test('reviews: counts, dedupes per author and filters by file', async () => {
   assert.equal(j.count, 2);
   assert.deepEqual(j.reviewers.map((x: any) => [x.login, x.number, x.recommendation]), [['ann', 5, 'major'], ['dee', 1, 'accept']]);
   assert.equal(j.reviewers[0].avatar, 'https://a/ann');
+  assert.equal(j.reviewers[0].coi, true);
+  assert.equal(j.reviewers[0].coiText, 'Advisor');
+  assert.equal(j.reviewers[0].version, '0.2');
+  assert.equal(j.reviewers[0].replies, 3);
+  assert.ok(j.reviewers[0].body.includes('Review body text.'));
 });
 
 test('reviews: category not found is 404', async () => {

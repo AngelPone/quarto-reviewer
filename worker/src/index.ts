@@ -296,7 +296,7 @@ async function listReviews(env: Env, repo: string, category: string, file: strin
   const cat = cats.repository?.discussionCategories?.nodes?.find((c: any) => c.name.toLowerCase() === want || c.slug.toLowerCase() === want);
   if (!cat) throw new GhError(404, `discussion category "${category}" not found in ${repo}`);
   const d = await q(
-    'query($o:String!,$n:String!,$c:ID!){repository(owner:$o,name:$n){discussions(first:100,categoryId:$c,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number url updatedAt body author{login avatarUrl}}}}}',
+    'query($o:String!,$n:String!,$c:ID!){repository(owner:$o,name:$n){discussions(first:100,categoryId:$c,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number url createdAt updatedAt body comments{totalCount} author{login avatarUrl}}}}}',
     { o: owner, n: name, c: cat.id },
   );
   const seen = new Set<string>();
@@ -309,7 +309,21 @@ async function listReviews(env: Env, repo: string, category: string, file: strin
     } catch {}
     if (!meta || meta.file !== file || !n.author?.login || seen.has(n.author.login)) continue;
     seen.add(n.author.login);
-    reviewers.push({ login: n.author.login, avatar: n.author.avatarUrl, url: n.url, number: n.number, recommendation: meta.recommendation ?? null, updated: n.updatedAt });
+    reviewers.push({
+      login: n.author.login,
+      avatar: n.author.avatarUrl,
+      url: n.url,
+      number: n.number,
+      recommendation: meta.recommendation ?? null,
+      coi: !!meta.coi,
+      coiText: typeof meta.coiText === 'string' ? meta.coiText : '',
+      version: meta.version ?? null,
+      commit: meta.commit ?? null,
+      created: n.createdAt ?? null,
+      updated: n.updatedAt,
+      replies: Number(n.comments?.totalCount) || 0,
+      body: typeof n.body === 'string' ? n.body : '',
+    });
   }
   return { count: reviewers.length, reviewers };
 }

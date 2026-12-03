@@ -1,6 +1,7 @@
-// quarto-opr: the banner's review count, and reviewer mode: sign in with
-// GitHub, write a review in a side panel beside the paper, quote paragraphs into
-// it, and post or update it as a GitHub Discussion.
+// quarto-opr: banner review count and three-mode side-by-side review UI:
+// - Hidden mode: clean paper with floating toggle & banner actions
+// - View reviews mode: all reviewers' reviews & per-passage comment threads side by side
+// - Write review mode: structured per-paragraph comment cards, summary, preview & GitHub submission
 (function () {
   "use strict";
 
@@ -11,19 +12,60 @@
     and: "and",
     andOthers: "{n} other||{n} others",
     exitReview: "Exit review",
+    readReviews: "Read reviews",
+    hideReviews: "Hide reviews",
     reviewThanks: "Thanks for reviewing, {login}",
-    reviewHow: "Your review is posted as a GitHub Discussion in {repo}. Click a paragraph to quote it in your review.",
+    reviewHow: "Click any paragraph to add a comment card in the sidebar. Your review is posted as a GitHub Discussion in {repo}.",
     reviewGuide: "How to review",
     reviewingAs: "Reviewing as {login}",
     signOut: "Sign out",
-    panelTitle: "Your review",
-    resize: "Resize the review panel",
+    panelTitle: "Reviews",
+    modeView: "Reviews",
+    modeWrite: "Write",
+    resize: "Resize the review sidebar",
+    hideSidebar: "Hide review sidebar",
+    showSidebar: "Review",
+    showReviews: "Reviews",
+    showSidebarLabel: "Open review sidebar",
+    viewTabAll: "All reviews",
+    viewTabPassages: "By passage",
+    viewFilterAll: "All",
+    viewLoading: "Loading reviews…",
+    viewEmptyTitle: "No reviews yet",
+    viewEmptyBody: "Submitted peer reviews for this paper will appear here side by side with the text.",
+    viewEmptyAction: "Write the first review",
+    viewPassagesEmptyTitle: "No passage comments yet",
+    viewPassagesEmptyBody: "Submitted reviews have not attached comments to specific paragraphs yet.",
+    viewPassagesEmptyAction: "Show all reviews",
+    viewNoBody: "Full review text is hosted on GitHub.",
+    viewReadOnGitHub: "Read on GitHub",
+    viewDiscussion: "Discussion #{n}",
+    viewReplies: "{n} reply||{n} replies",
+    viewSummaryCount: "{n} review||{n} reviews",
+    viewWriteCta: "Write your review",
+    viewContinueCta: "Continue your draft",
+    viewPassageTitle: "View {n} review comment on “{label}”||View {n} review comments on “{label}”",
+    viewPassageHelp: "Press Enter to open the review comments for this passage in the sidebar.",
+    tabComments: "Comments",
+    tabSummary: "Summary",
+    tabPreview: "Preview",
     statusNew: "New review",
     statusDraft: "Draft",
+    statusDraftSignedOut: "Draft (sign in to submit)",
     statusSearching: "Looking for your earlier review…",
     statusSubmitted: "Submitted as #{n}",
     statusUnsaved: "Unsaved changes to #{n}",
     statusSignedOut: "Not signed in",
+    commentsEmptyTitle: "No passage comments yet",
+    commentsEmptyBody: "Click any paragraph, heading, table, or figure in the paper to start a comment card here.",
+    commentsEmptyAction: "Write an overall summary instead",
+    commentPlaceholder: "Add your comment on this passage…",
+    commentJump: "Scroll to “{label}” in the paper",
+    commentRemove: "Remove comment on “{label}”",
+    commentRemoved: "Removed comment on {label}.",
+    commentUndo: "Undo",
+    commentCount: "{n} comment||{n} comments",
+    commentBadge: "Has review comment",
     recommendation: "Recommendation",
     recChoose: "Choose a recommendation…",
     rec_accept: "Accept",
@@ -33,27 +75,31 @@
     coiCheck: "I have competing interests to declare",
     coiLabel: "Competing interests",
     coiHint: "Describe any financial, professional or personal relationship relevant to this paper.",
-    reviewLabel: "Review",
+    reviewLabel: "Overall summary",
     write: "Write",
     preview: "Preview",
-    reviewHint: "Markdown is supported. At least {min} characters. Click a paragraph of the paper to quote it.",
-    placeholder: "Summarise the paper's contribution, then its strengths, weaknesses and specific comments.",
+    reviewHint: "General assessment, strengths, and weaknesses. Markdown is supported.",
+    placeholder: "Summarise the paper's contribution, then its strengths, weaknesses and overall assessment.",
     count: "{n} character||{n} characters",
-    refTitle: "Quote “{label}” in your review",
-    refHelp: "Press Enter to quote this part of the paper in your review.",
-    refDone: "Quoted {label} in your review.",
-    previewEmpty: "Nothing to preview yet.",
+    minHint: "{min} min",
+    refTitle: "Comment on “{label}”",
+    refHelp: "Press Enter to add or edit a comment for this part of the paper.",
+    refDone: "Opened comment card for {label}.",
+    previewEmpty: "Nothing to preview yet. Add passage comments or an overall summary.",
     previewLoading: "Loading preview…",
-    previewFailed: "The preview could not be loaded. Your text is unchanged.",
+    previewFailed: "GitHub preview could not be loaded; showing local preview.",
+    previewLocalNote: "Local preview. Sign in to preview with GitHub Markdown rendering.",
+    previewNoRec: "Not selected",
+    previewNoCoi: "None declared",
     errRec: "Choose a recommendation.",
     errCoi: "Describe your competing interests, or untick the box.",
-    errShort: "Your review is too short: write at least {min} characters ({n} so far).",
+    errShort: "Your review is too short: write at least {min} characters across your summary and comments ({n} so far).",
     submit: "Submit review",
     update: "Update review #{n}",
     submitting: "Posting…",
-    submitNote: "Posted publicly under your GitHub account in {repo}. Your draft is saved in this browser.",
+    submitNote: "Posted publicly under your GitHub account in {repo}. Draft saved in this browser.",
     discard: "Discard draft",
-    discardConfirm: "Discard your draft review? This cannot be undone.",
+    discardConfirm: "Discard your draft review and all comment cards? This cannot be undone.",
     discardChanges: "Discard changes",
     discardChangesConfirm: "Discard your unsaved changes and go back to review #{n}?",
     submitted: "Review posted",
@@ -63,6 +109,7 @@
     viewOnGitHub: "View on GitHub",
     done: "Done",
     signIn: "Sign in with GitHub",
+    signInSubmit: "Sign in with GitHub to submit",
     signInWhy: "Reviews are posted as GitHub Discussions under your account. Your draft is kept.",
     signInDenied: "Sign-in was cancelled.",
     signInFailed: "Sign-in failed ({error}).",
@@ -82,10 +129,12 @@
     errGone: "Your earlier review #{n} was not found on GitHub. Submit again to post a new one.",
     errFailed: "Your review could not be posted: {message}",
   };
+
   var RECS = ["accept", "minor", "major", "reject"];
   // The Discussion body is a fixed format for tooling, so it is not translated.
   var REC_BODY = { accept: "Accept", minor: "Minor revision", major: "Major revision", reject: "Reject" };
   var REVIEW_MARKER = "<!-- quarto-opr:review -->";
+  var COMMENTS_MARKER = "<!-- quarto-opr:comments -->";
   var MIN_LENGTH = 100;
   var QUOTE_LENGTH = 200;
   var EXPIRY_MARGIN = 60 * 1000; // treat a token as expired a minute early
@@ -95,7 +144,7 @@
 
   var config = null;
   var S = STRINGS;
-  var mem = {}; // values the browser would not store (private mode, quota, blocked)
+  var mem = {};
 
   function load(k, dflt) {
     if (k in mem) return mem[k];
@@ -106,7 +155,7 @@
       return dflt;
     }
   }
-  // Returns false when the browser would not store it; the value is then kept in memory.
+
   function save(k, v) {
     try {
       if (v === null) window.localStorage.removeItem(KEY + k);
@@ -133,7 +182,7 @@
     });
     return e;
   }
-  // Strings with a count may be `one||other`.
+
   function fill(s, vars) {
     var forms = String(s).split("||");
     if (forms.length === 2 && typeof vars.n === "number") {
@@ -143,8 +192,16 @@
     }
     return String(s).replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? vars[k] : m; });
   }
-  var ICON_GITHUB = '<svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>';
-  // A fixed icon (never reader text) inside an element.
+
+  var ICON_GITHUB = '<svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>';
+  var ICON_SIDEBAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>';
+  var ICON_HIDE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 17 5-5-5-5"/><path d="m6 17 5-5-5-5"/></svg>';
+  var ICON_HIDE_DOWN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 6 5 5 5-5"/><path d="m7 13 5 5 5-5"/></svg>';
+  var ICON_TRASH = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+  var ICON_COMMENT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+  var ICON_DOC = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="m9 15 2 2 4-4"/></svg>';
+  var ICON_EXTERNAL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+
   function icon(svg) {
     var s = document.createElement("span");
     s.className = "rv-icon";
@@ -152,7 +209,14 @@
     return s;
   }
 
-  function isOn() { return document.body.classList.contains("rv-review-on"); }
+  // ---- Mode State ("hidden" | "view" | "write") -------------------------------
+  var mode = "hidden";
+  var lastOpenMode = null;
+
+  function canWrite() { return config && config.open !== false; }
+  function isWrite() { return mode === "write"; }
+  function isView() { return mode === "view"; }
+  function isSidebarOpen() { return mode === "view" || mode === "write"; }
   function repoName() { return config.repo; }
   function category() { return config.category || "General"; }
   function paper() { return config.paper || {}; }
@@ -161,51 +225,152 @@
   }
   function paperUrl() { return window.location.href.split(/[?#]/)[0]; }
   function service(route) { return config.service.replace(/\/$/, "") + route; }
-
-  function reviewRequested() {
-    // ?review=1 is remembered, so reviewer mode follows the reader to other pages.
-    var q = new URLSearchParams(window.location.search).get("review");
-    if (q === "1") save("review", true);
-    if (q === "0") save("review", null);
-    if (q === "1" || q === "0") return q === "1";
-    return load("review", false) === true;
+  function categoryUrl() {
+    var slug = category().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return "https://github.com/" + repoName() + "/discussions/categories/" + slug;
+  }
+  function reducedMotion() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  function setMode(on) {
-    save("review", on ? true : null);
+  function initialMode(freshAuth) {
+    var q = new URLSearchParams(window.location.search).get("review");
+    if (q === "1" || q === "write") return canWrite() ? "write" : "view";
+    if (q === "view") return "view";
+    if (q === "0" || q === "hidden") return "hidden";
+    if (freshAuth && canWrite()) return "write";
+    var saved = load("mode", null);
+    if (saved === "write") return canWrite() ? "write" : "view";
+    if (saved === "view") return "view";
+    if (load("review", false) === true) return canWrite() ? "write" : "view";
+    return "hidden";
+  }
+
+  function setMode(nextMode, focus) {
+    if (nextMode === "write" && !canWrite()) nextMode = "view";
+    if (nextMode !== "hidden" && nextMode !== "view" && nextMode !== "write") nextMode = "hidden";
+    if (mode === "write" && nextMode !== "write") flushDraft();
+    if (nextMode === "view" || nextMode === "write") lastOpenMode = nextMode;
+
+    mode = nextMode;
+    save("mode", mode === "hidden" ? null : mode);
+    save("review", mode === "write" ? true : null);
+
     var url = new URL(window.location.href);
-    if (on) url.searchParams.set("review", "1");
+    if (mode === "write") url.searchParams.set("review", "write");
+    else if (mode === "view") url.searchParams.set("review", "view");
     else url.searchParams.delete("review");
     try { window.history.replaceState(null, "", url); } catch (e) { /* file:// */ }
-    if (on) start(true);
-    else stop();
+
+    document.body.classList.toggle("rv-sidebar-open", isSidebarOpen());
+    document.body.classList.toggle("rv-review-on", isWrite());
+    document.body.classList.toggle("rv-view-on", isView());
+
+    detachBlocks();
+    if (isWrite()) {
+      attachWriteBlocks();
+    } else if (isView()) {
+      attachViewBlocks();
+    }
+
+    if (isSidebarOpen()) {
+      renderPanel();
+      panel.hidden = false;
+      if (focus) focusPanel();
+    } else if (panel) {
+      panel.hidden = true;
+    }
+
+    updateToggleText();
+    updateBanner();
+    updateEdgeToggle();
   }
 
   function toggleLinks() {
     document.querySelectorAll("a.rv-review-toggle").forEach(function (a) {
       a.addEventListener("click", function (ev) {
         ev.preventDefault();
-        setMode(!isOn());
+        setMode(isWrite() ? "hidden" : "write", true);
       });
     });
   }
 
   function updateToggleText() {
-    var on = isOn();
+    var writing = isWrite();
     document.querySelectorAll("a.rv-review-toggle").forEach(function (a) {
       var label = a.querySelector(".rv-toggle-text") || a;
       if (!a.dataset.label) a.dataset.label = label.textContent;
-      label.textContent = on ? S.exitReview : a.dataset.label;
-      a.setAttribute("aria-pressed", on ? "true" : "false");
+      label.textContent = writing ? S.exitReview : a.dataset.label;
+      a.setAttribute("aria-pressed", writing ? "true" : "false");
+    });
+    document.querySelectorAll("button.rv-banner-read").forEach(function (btn) {
+      var count = reviews ? reviews.count : 0;
+      btn.textContent = isView() ? S.hideReviews : S.readReviews + (count ? " (" + count + ")" : "");
+      btn.setAttribute("aria-pressed", isView() ? "true" : "false");
     });
   }
 
+  // ---- Floating Edge Toggle (Hidden Mode -> View or Write) --------------------
+  var edgeToggle = null;
+  var edgeToggleLabel = null;
+  var edgeToggleCount = null;
+
+  function defaultOpenMode() {
+    if (lastOpenMode === "write" && canWrite()) return "write";
+    if (lastOpenMode === "view") return "view";
+    if (reviews && reviews.count > 0) return "view";
+    return canWrite() ? "write" : "view";
+  }
+
+  function ensureEdgeToggle() {
+    if (edgeToggle) return;
+    edgeToggleLabel = el("span", { class: "rv-edge-toggle-text" }, [S.showSidebar]);
+    edgeToggleCount = el("span", { class: "rv-edge-toggle-count", hidden: "" });
+    edgeToggle = el("button", {
+      type: "button",
+      class: "rv-edge-toggle",
+      "aria-label": S.showSidebarLabel,
+      "aria-expanded": "false",
+      onclick: function () { setMode(defaultOpenMode(), true); },
+    }, [icon(ICON_SIDEBAR), edgeToggleLabel, edgeToggleCount]);
+    document.body.appendChild(edgeToggle);
+    updateEdgeToggle();
+  }
+
+  function updateEdgeToggle() {
+    if (!edgeToggle) return;
+    var open = isSidebarOpen();
+    var reviewCount = reviews ? reviews.count : 0;
+    var hasAnything = canWrite() || reviewCount > 0;
+    edgeToggle.hidden = open || !hasAnything;
+    edgeToggle.setAttribute("aria-expanded", open ? "true" : "false");
+
+    var target = defaultOpenMode();
+    if (target === "view") {
+      setText(edgeToggleLabel, S.showReviews);
+      if (reviewCount > 0) {
+        setText(edgeToggleCount, String(reviewCount));
+        edgeToggleCount.hidden = false;
+      } else {
+        edgeToggleCount.hidden = true;
+      }
+    } else {
+      setText(edgeToggleLabel, S.showSidebar);
+      var d = form ? formValues() : readDraft();
+      var draftCount = nonEmptyComments(d).length;
+      if (draftCount > 0) {
+        setText(edgeToggleCount, String(draftCount));
+        edgeToggleCount.hidden = false;
+      } else {
+        edgeToggleCount.hidden = true;
+      }
+    }
+  }
+
   // ---- Banner -----------------------------------------------------------------
-  // In reviewer mode the banner's call to action becomes a thank-you to the
-  // signed-in reviewer, with sign-out and a way out of reviewer mode.
   function updateBanner() {
     var a = getAuth();
-    var reviewing = isOn() && !!a;
+    var reviewing = isWrite() && !!a;
     document.querySelectorAll(".rv-banner").forEach(function (b) {
       var old = b.querySelector(".rv-banner-reviewing");
       if (old) old.parentNode.removeChild(old);
@@ -225,12 +390,16 @@
             el("button", { type: "button", class: "rv-banner-signout", onclick: signOut }, [S.signOut]),
           ]),
         ]),
-        el("a", { class: "rv-banner-button rv-banner-button-quiet", href: "?review=0", onclick: function (ev) { ev.preventDefault(); setMode(false); } }, [S.exitReview]),
+        el("a", { class: "rv-banner-button rv-banner-button-quiet", href: "?review=0", onclick: function (ev) { ev.preventDefault(); setMode("hidden"); } }, [S.exitReview]),
       ]));
     });
+    updateToggleText();
   }
 
-  function avatar(cls, size, login) {
+  function avatar(cls, size, login, url) {
+    if (url) {
+      return el("img", { class: cls, src: url, alt: "", width: String(size), height: String(size) });
+    }
     if (!login) {
       var a = getAuth();
       login = a && a.login;
@@ -239,33 +408,202 @@
     return el("img", { class: cls, src: "https://github.com/" + encodeURIComponent(login) + ".png?size=" + size * 2, alt: "", width: String(size), height: String(size) });
   }
 
-  // The trust signal: how many reviews, by whom. Fetched for every reader; if it
-  // fails, the banner stays as the filter rendered it.
+  // ---- Submitted Reviews Index & Multi-User Normalization ---------------------
   var reviews = null;
+  var reviewsLoading = false;
+  var bodiesFetchedFromGh = false;
+
+  // Extracts `[¶ Label](...#rv-id)` blockquotes from legacy single-editor reviews for View mode.
+  function parseLegacyViewComments(raw) {
+    var text = String(raw || "").replace(/\r\n/g, "\n");
+    var lines = text.split("\n");
+    var comments = [];
+    var i = 0;
+    while (i < lines.length) {
+      var m = /^>\s*\[¶\s+([^\]]+)\]\([^)#]*#([^)\s]+)\)\s*$/.exec(lines[i]);
+      if (!m) { i++; continue; }
+      var label = m[1].replace(/\\([\[\]])/g, "$1").trim();
+      var blockId = m[2].trim();
+      i++;
+      var qLines = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        qLines.push(lines[i].replace(/^>\s?/, "").trim());
+        i++;
+      }
+      while (i < lines.length && !lines[i].trim()) i++;
+      var bodyLines = [];
+      while (i < lines.length && !/^>\s*\[¶\s+/.test(lines[i]) && !/^#{1,4}\s+/.test(lines[i])) {
+        bodyLines.push(lines[i]);
+        i++;
+      }
+      var quote = qLines.join(" ").trim();
+      if (!quote) {
+        var domBlock = document.getElementById(blockId);
+        if (domBlock) quote = blockText(domBlock);
+      }
+      var cBody = bodyLines.join("\n").trim();
+      if (cBody) {
+        comments.push({
+          id: newCommentId(),
+          blockId: blockId,
+          label: label,
+          quote: quote,
+          body: cBody,
+        });
+      }
+    }
+    return comments;
+  }
+
+  function normalizeSubmittedReview(r) {
+    var hasBody = typeof r.body === "string" && r.body.trim().length > 0;
+    var parsed = hasBody ? parseBody(r.body) : { meta: null, text: "", comments: [] };
+    var meta = parsed.meta || {};
+    var rec = RECS.indexOf(r.recommendation) !== -1
+      ? r.recommendation
+      : (RECS.indexOf(meta.recommendation) !== -1 ? meta.recommendation : "");
+    var coi = typeof r.coi === "boolean" ? r.coi : !!meta.coi;
+    var coiText = typeof r.coiText === "string" && r.coiText ? r.coiText : (meta.coiText || "");
+    var version = r.version || meta.version || "";
+    var comments = parsed.comments && parsed.comments.length
+      ? parsed.comments
+      : (hasBody ? parseLegacyViewComments(parsed.text) : []);
+    return {
+      login: String(r.login || ""),
+      avatar: r.avatar || "",
+      url: r.url || "",
+      number: Number(r.number) || null,
+      recommendation: rec,
+      coi: coi,
+      coiText: coiText,
+      version: version ? String(version) : "",
+      updated: r.updated || r.created || "",
+      replies: Number(r.replies) || 0,
+      hasBody: hasBody,
+      summary: parsed.text || "",
+      comments: sortCommentsByDocument(comments),
+      structuredComments: !!(parsed.comments && parsed.comments.length),
+    };
+  }
+
+  function setReviewsData(list, count) {
+    var normalized = (Array.isArray(list) ? list : [])
+      .filter(function (r) { return r && r.login; })
+      .map(normalizeSubmittedReview);
+    reviews = {
+      count: typeof count === "number" ? Math.max(count, normalized.length) : normalized.length,
+      reviewers: normalized,
+    };
+    showReviews();
+    if (isView()) {
+      detachBlocks();
+      attachViewBlocks();
+      renderViewPanel();
+    }
+    updateModeCounts();
+    updateEdgeToggle();
+  }
+
   function fetchReviews() {
+    if (Array.isArray(config.reviews)) {
+      setReviewsData(config.reviews, config.reviews.length);
+      return;
+    }
     if (!config.service || !window.fetch) return;
+    reviewsLoading = true;
+    if (isView()) renderViewPanel();
     var q = "?repo=" + encodeURIComponent(repoName()) + "&file=" + encodeURIComponent(paper().file || "")
       + "&category=" + encodeURIComponent(category());
     fetch(service("/reviews") + q)
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
-        reviews = { count: Number(j.count) || 0, reviewers: Array.isArray(j.reviewers) ? j.reviewers : [] };
-        showReviews();
+        reviewsLoading = false;
+        setReviewsData(j.reviewers || [], Number(j.count) || 0);
+        maybeHydrateBodiesFromGitHub();
       })
-      .catch(function (e) { if (window.console) console.info("quarto-opr: no review index", e); });
+      .catch(function (e) {
+        reviewsLoading = false;
+        if (isView()) renderViewPanel();
+        if (window.console) console.info("quarto-opr: no review index", e);
+      });
   }
 
-  // The index is cached by the worker, so a review posted here is added locally.
-  function addMyReview(disc) {
+  // If the deployed worker hasn't been updated to include `body` yet and the user
+  // is signed in, hydrate full review bodies directly via GitHub GraphQL.
+  var QUERY_ALL_DISCUSSIONS = "query($o:String!,$n:String!){repository(owner:$o,name:$n){discussionCategories(first:50){nodes{id name slug}}}}";
+  var QUERY_CAT_DISCUSSIONS = "query($o:String!,$n:String!,$c:ID!){repository(owner:$o,name:$n){discussions(first:100,categoryId:$c,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number url createdAt updatedAt body comments{totalCount} author{login avatarUrl}}}}}";
+
+  function maybeHydrateBodiesFromGitHub() {
+    if (bodiesFetchedFromGh || !signedIn() || !reviews || !reviews.reviewers.length) return;
+    var needsBody = reviews.reviewers.some(function (r) { return !r.hasBody; });
+    if (!needsBody) return;
+    bodiesFetchedFromGh = true;
+    var parts = repoName().split("/");
+    var want = category().toLowerCase();
+    gql(QUERY_ALL_DISCUSSIONS, { o: parts[0], n: parts[1] })
+      .then(function (res) {
+        var nodes = (res.repository && res.repository.discussionCategories && res.repository.discussionCategories.nodes) || [];
+        var cat = nodes.filter(function (c) { return c.name.toLowerCase() === want || c.slug.toLowerCase() === want; })[0];
+        if (!cat) return null;
+        return gql(QUERY_CAT_DISCUSSIONS, { o: parts[0], n: parts[1], c: cat.id });
+      })
+      .then(function (res) {
+        if (!res || !res.repository || !res.repository.discussions) return;
+        var seen = {};
+        var hydrated = [];
+        (res.repository.discussions.nodes || []).forEach(function (n) {
+          if (!n || !n.author || !n.author.login) return;
+          var parsed = parseBody(n.body);
+          if (!isThisPaper(parsed.meta)) return;
+          var key = n.author.login.toLowerCase();
+          if (seen[key]) return;
+          seen[key] = true;
+          hydrated.push({
+            login: n.author.login,
+            avatar: n.author.avatarUrl,
+            url: n.url,
+            number: n.number,
+            recommendation: parsed.meta.recommendation || null,
+            coi: !!parsed.meta.coi,
+            coiText: parsed.meta.coiText || "",
+            version: parsed.meta.version || null,
+            updated: n.updatedAt || n.createdAt || "",
+            replies: Number(n.comments && n.comments.totalCount) || 0,
+            body: n.body || "",
+          });
+        });
+        if (hydrated.length) setReviewsData(hydrated, hydrated.length);
+      })
+      .catch(function () { /* keep summary cards from worker */ });
+  }
+
+  function addMyReview(disc, values) {
     var a = getAuth();
     if (!a || !a.login) return;
-    reviews = reviews || { count: 0, reviewers: [] };
-    var mine = reviews.reviewers.filter(function (r) { return String(r.login).toLowerCase() === a.login.toLowerCase(); })[0];
-    if (!mine) {
-      reviews.reviewers.unshift({ login: a.login, url: disc.url, number: disc.number });
-      reviews.count++;
+    var list = reviews ? reviews.reviewers.slice() : [];
+    var entry = normalizeSubmittedReview({
+      login: a.login,
+      avatar: "https://github.com/" + encodeURIComponent(a.login) + ".png?size=64",
+      url: disc.url,
+      number: disc.number,
+      recommendation: values ? values.rec : "",
+      coi: values ? !!values.coi : false,
+      coiText: values ? values.coiText : "",
+      version: paper().version || "",
+      updated: new Date().toISOString(),
+      replies: 0,
+      body: values ? discussionBody(values) : "",
+    });
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].login.toLowerCase() === a.login.toLowerCase()) { idx = i; break; }
     }
+    if (idx !== -1) list[idx] = entry;
+    else list.unshift(entry);
+    reviews = { count: list.length, reviewers: list };
     showReviews();
+    updateModeCounts();
+    updateEdgeToggle();
   }
 
   function showReviews() {
@@ -282,9 +620,7 @@
     var parts = String(S.reviewedBy).split("{names}");
     var text = [parts[0]].concat(names, parts.length > 1 ? [parts[1]] : []);
     var faces = list.slice(0, 5).map(function (r) {
-      return r.avatar
-        ? el("img", { src: r.avatar, alt: "", width: "30", height: "30" })
-        : avatar("", 30, r.login);
+      return avatar("", 30, r.login, r.avatar);
     });
     if (reviews.count > faces.length) faces.push(el("span", { class: "rv-banner-more" }, ["+" + (reviews.count - faces.length)]));
     document.querySelectorAll(".rv-banner").forEach(function (b) {
@@ -292,7 +628,14 @@
       if (people) {
         people.textContent = "";
         people.appendChild(el("span", { class: "rv-banner-avatars", "aria-hidden": "true" }, faces.map(function (f) { return f.cloneNode(true); })));
-        people.appendChild(el("span", {}, text.map(function (t) { return typeof t === "string" ? t : t.cloneNode(true); })));
+        people.appendChild(el("span", { class: "rv-banner-people-text" }, text.map(function (t) { return typeof t === "string" ? t : t.cloneNode(true); })));
+        var readBtn = el("button", {
+          type: "button",
+          class: "rv-banner-read",
+          "aria-pressed": isView() ? "true" : "false",
+          onclick: function () { setMode(isView() ? "hidden" : "view", true); },
+        }, [isView() ? S.hideReviews : S.readReviews + " (" + reviews.count + ")"]);
+        people.appendChild(readBtn);
       }
       var pill = b.querySelector(".rv-banner-state");
       if (pill) {
@@ -359,7 +702,16 @@
   function signedIn() { return !!getAuth(); }
   function myLogin() { var a = getAuth(); return a ? a.login : ""; }
 
-  // Off to GitHub; back on this page in reviewer mode.
+  function signInMessage(code) {
+    var vars = { repo: repoName(), origin: window.location.origin, error: code };
+    if (code === "denied") return S.signInDenied;
+    if (code === "scope_check_failed") return fill(S.signInScope, vars);
+    if (code === "origin_not_declared") return fill(S.signInOrigin, vars);
+    if (code === "bad_verification_code" || code === "invalid_ticket" || code === "state") return S.signInRetry;
+    return fill(S.signInFailed, vars);
+  }
+
+  // Off to GitHub; back on this page in write review mode.
   function signIn(ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (!canSignIn()) return;
@@ -424,7 +776,6 @@
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (!r.ok || !j.access_token) throw { code: j.error || "http_" + r.status };
           t = j;
-          // Who signed in, for the banner and to tell their review apart.
           return fetch(GH_API + "/user", {
             headers: { Authorization: "Bearer " + j.access_token, Accept: "application/vnd.github+json" },
           }).then(function (u) { return u.ok ? u.json() : {}; }, function () { return {}; });
@@ -442,27 +793,23 @@
       .catch(function (e) { return fail(e && e.code ? e.code : "network"); });
   }
 
-  // Signing out also ends reviewer mode. The draft is kept for next time.
   function signOut() {
     save(authKey(), null);
-    setMode(false);
+    setMode("hidden");
   }
 
-  // GitHub refused the token, or it expired: sign in again. The draft stays.
   function lostAuth() {
     save(authKey(), null);
     authLost = true;
     updateBanner();
-    renderPanel();
+    if (isSidebarOpen()) renderPanel();
   }
 
-  // A usable access token. Rejects with {signin: true} when the reader must sign in again.
   function ensureToken() {
     var a = getAuth();
     return a ? Promise.resolve(a.token) : Promise.reject({ signin: true });
   }
 
-  // POST to the GitHub API as the reader. A 401 means signing in again.
   function github(url, body) {
     return ensureToken()
       .then(function (token) {
@@ -488,24 +835,63 @@
     });
   }
 
-  // ---- Draft ------------------------------------------------------------------
-  // { rec, coi, coiText, text, discussion: {id, number, url, login}, posted: {rec, coi, coiText, text} }
-  // `posted` is what the Discussion holds now, so unsaved changes can be told apart.
+  // ---- Draft & Structured Comments --------------------------------------------
+  var commentSeq = 0;
+  function newCommentId() { return "c-" + Date.now().toString(36) + "-" + (++commentSeq); }
+
+  function normalizeComments(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (c) { return c && typeof c === "object" && c.blockId; }).map(function (c) {
+      return {
+        id: String(c.id || newCommentId()),
+        blockId: String(c.blockId),
+        label: String(c.label || c.blockId),
+        quote: String(c.quote || ""),
+        body: String(c.body || ""),
+      };
+    });
+  }
+
+  function nonEmptyComments(d) {
+    return normalizeComments(d && d.comments).filter(function (c) { return c.body.trim().length > 0; });
+  }
+
+  function reviewCharCount(d) {
+    var total = String((d && d.text) || "").trim().length;
+    nonEmptyComments(d).forEach(function (c) { total += c.body.trim().length; });
+    return total;
+  }
+
   function draftKey() { return "draft:" + repoName() + ":" + (paper().file || window.location.pathname); }
   function readDraft() {
     var d = load(draftKey(), null);
-    return d && typeof d === "object" ? d : {};
+    if (!d || typeof d !== "object") return { rec: "", coi: false, coiText: "", text: "", comments: [] };
+    d.comments = normalizeComments(d.comments);
+    return d;
   }
+
   function valuesEmpty(d) {
-    return !d.rec && !d.coi && !String(d.coiText || "").trim() && !String(d.text || "").trim();
+    return !d.rec && !d.coi && !String(d.coiText || "").trim()
+      && !String(d.text || "").trim() && nonEmptyComments(d).length === 0;
   }
+
+  function sameComments(a, b) {
+    var ca = nonEmptyComments(a), cb = nonEmptyComments(b);
+    if (ca.length !== cb.length) return false;
+    for (var i = 0; i < ca.length; i++) {
+      if (ca[i].blockId !== cb[i].blockId || ca[i].body.trim() !== cb[i].body.trim()) return false;
+    }
+    return true;
+  }
+
   function sameValues(a, b) {
     if (!a || !b) return false;
     return (a.rec || "") === (b.rec || "") && !!a.coi === !!b.coi
       && (a.coi ? String(a.coiText || "").trim() === String(b.coiText || "").trim() : true)
-      && String(a.text || "").trim() === String(b.text || "").trim();
+      && String(a.text || "").trim() === String(b.text || "").trim()
+      && sameComments(a, b);
   }
-  // The discussion this page's draft belongs to, if it is the signed-in reviewer's.
+
   function myDiscussion(d) {
     d = d || readDraft();
     var disc = d.discussion;
@@ -513,26 +899,35 @@
     if (disc.login && myLogin() && disc.login.toLowerCase() !== myLogin().toLowerCase()) return null;
     return disc;
   }
+
   function writeDraft(values, meta) {
     var old = readDraft();
     meta = meta || { discussion: old.discussion || null, posted: old.posted || null };
     var d = {
-      rec: values.rec || "", coi: !!values.coi, coiText: values.coiText || "", text: values.text || "",
-      discussion: meta.discussion || null, posted: meta.posted || null,
+      rec: values.rec || "",
+      coi: !!values.coi,
+      coiText: values.coiText || "",
+      text: values.text || "",
+      comments: normalizeComments(values.comments),
+      discussion: meta.discussion || null,
+      posted: meta.posted || null,
     };
-    var ok = save(draftKey(), valuesEmpty(d) && !d.discussion ? null : d);
+    var hasAnyCard = d.comments.length > 0;
+    var ok = save(draftKey(), valuesEmpty(d) && !hasAnyCard && !d.discussion ? null : d);
     if (form) form.storage.hidden = ok;
   }
+
   var saveTimer = null;
   function queueSave() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(flushDraft, 400);
+    saveTimer = setTimeout(flushDraft, 350);
   }
   function flushDraft() {
     clearTimeout(saveTimer);
     saveTimer = null;
-    if (form && panelView === "form" && !submitting) writeDraft(formValues());
+    if (form && !submitting) writeDraft(formValues());
   }
+
   window.addEventListener("pagehide", flushDraft);
   window.addEventListener("beforeunload", function (ev) {
     if (!config) return;
@@ -540,26 +935,166 @@
     var k = draftKey();
     if (k in mem && !valuesEmpty(mem[k]) && !sameValues(mem[k], mem[k].posted)) { ev.preventDefault(); ev.returnValue = ""; }
   });
-  // Another tab changed the draft, the sign-in or reviewer mode: show the same thing here.
+
   window.addEventListener("storage", function (ev) {
     if (!config || !ev.key) return;
-    if (ev.key === KEY + "review" && ev.newValue === null && isOn()) return stop();
-    if (ev.key === KEY + authKey() && isOn()) {
+    if (ev.key === KEY + "mode" && ev.newValue === null && isSidebarOpen()) return setMode("hidden");
+    if (ev.key === KEY + authKey() && isSidebarOpen()) {
+      flushDraft();
       updateBanner();
       return renderPanel();
     }
     if (ev.key === KEY + draftKey() && form && !submitting) {
       fillForm(readDraft());
       updateStatus();
+      if (isWrite()) updateWriteBlockMarkers();
+      updateEdgeToggle();
     }
   });
 
-  // ---- Panel ------------------------------------------------------------------
-  // A fixed right column beside the paper; a bottom sheet on narrow screens.
+  // ---- Document Block Ordering & Highlighting ---------------------------------
+  var BLOCKS = ".rv-block[id][data-rv-label]";
+
+  function blockOrderMap() {
+    var map = {};
+    var idx = 0;
+    document.querySelectorAll(BLOCKS).forEach(function (b) {
+      if (!b.closest(".rv-panel, .rv-banner")) map[b.id] = idx++;
+    });
+    return map;
+  }
+
+  function sortCommentsByDocument(list) {
+    var order = blockOrderMap();
+    return list.slice().sort(function (a, b) {
+      var ia = a.blockId in order ? order[a.blockId] : 1e9;
+      var ib = b.blockId in order ? order[b.blockId] : 1e9;
+      return ia - ib;
+    });
+  }
+
+  var activeBlockId = null;
+  function setActiveBlock(blockId) {
+    if (activeBlockId === blockId) return;
+    if (activeBlockId) {
+      var prev = document.getElementById(activeBlockId);
+      if (prev) prev.classList.remove("rv-ref-active");
+    }
+    activeBlockId = blockId || null;
+    if (activeBlockId) {
+      var next = document.getElementById(activeBlockId);
+      if (next) next.classList.add("rv-ref-active");
+    }
+  }
+
+  function jumpToBlock(blockId) {
+    var target = document.getElementById(blockId);
+    if (!target) return;
+    target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
+    target.classList.remove("rv-ref-pulse");
+    void target.offsetWidth;
+    target.classList.add("rv-ref-pulse");
+    setTimeout(function () { target.classList.remove("rv-ref-pulse"); }, 1100);
+  }
+
+  function attachWriteBlocks() {
+    document.querySelectorAll(BLOCKS).forEach(function (b) {
+      if (b.closest(".rv-panel, .rv-banner")) return;
+      b.classList.add("rv-ref");
+      b.setAttribute("tabindex", "0");
+      b.setAttribute("title", fill(S.refTitle, { label: b.getAttribute("data-rv-label") }));
+      b.setAttribute("aria-describedby", "rv-ref-help");
+    });
+    updateWriteBlockMarkers();
+  }
+
+  function updateWriteBlockMarkers() {
+    var byBlock = {};
+    commentsState.forEach(function (c) { byBlock[c.blockId] = c; });
+    document.querySelectorAll(".rv-ref").forEach(function (b) {
+      var c = byBlock[b.id];
+      b.classList.toggle("rv-ref-commented", !!c);
+      var existing = b.querySelector(":scope > .rv-block-pin");
+      if (c && !existing) {
+        b.appendChild(el("span", { class: "rv-block-pin", "aria-hidden": "true", title: S.commentBadge }, [icon(ICON_COMMENT)]));
+      } else if (!c && existing) {
+        existing.remove();
+      }
+    });
+  }
+
+  function groupedPassages(filterLogin) {
+    var list = (reviews && reviews.reviewers) || [];
+    var filtered = filterLogin
+      ? list.filter(function (r) { return r.login.toLowerCase() === filterLogin.toLowerCase(); })
+      : list;
+    var byBlock = {};
+    var groups = [];
+    filtered.forEach(function (r) {
+      (r.comments || []).forEach(function (c) {
+        if (!c.blockId || !c.body.trim()) return;
+        if (!byBlock[c.blockId]) {
+          byBlock[c.blockId] = { blockId: c.blockId, label: c.label, quote: c.quote, items: [] };
+          groups.push(byBlock[c.blockId]);
+        }
+        if (!byBlock[c.blockId].quote && c.quote) byBlock[c.blockId].quote = c.quote;
+        byBlock[c.blockId].items.push({
+          login: r.login,
+          avatar: r.avatar,
+          url: r.url,
+          recommendation: r.recommendation,
+          body: c.body,
+        });
+      });
+    });
+    var order = blockOrderMap();
+    groups.sort(function (a, b) {
+      var ia = a.blockId in order ? order[a.blockId] : 1e9;
+      var ib = b.blockId in order ? order[b.blockId] : 1e9;
+      return ia - ib;
+    });
+    return groups;
+  }
+
+  function attachViewBlocks() {
+    var groups = groupedPassages(viewFilter);
+    groups.forEach(function (g) {
+      var b = document.getElementById(g.blockId);
+      if (!b || b.closest(".rv-panel, .rv-banner")) return;
+      var n = g.items.length;
+      b.classList.add("rv-ref", "rv-ref-commented", "rv-ref-view");
+      b.setAttribute("tabindex", "0");
+      b.setAttribute("title", fill(S.viewPassageTitle, { n: n, label: b.getAttribute("data-rv-label") || g.label }));
+      b.setAttribute("aria-describedby", "rv-view-help");
+      var pinChildren = [icon(ICON_COMMENT)];
+      if (n > 1) pinChildren.push(el("span", { class: "rv-block-pin-count" }, [String(n)]));
+      b.appendChild(el("span", { class: "rv-block-pin rv-block-pin-view", "aria-hidden": "true" }, pinChildren));
+    });
+  }
+
+  function detachBlocks() {
+    setActiveBlock(null);
+    document.querySelectorAll(".rv-ref").forEach(function (b) {
+      b.classList.remove("rv-ref", "rv-ref-done", "rv-ref-active", "rv-ref-pulse", "rv-ref-commented", "rv-ref-view");
+      b.removeAttribute("tabindex");
+      b.removeAttribute("title");
+      b.removeAttribute("aria-describedby");
+      var pin = b.querySelector(":scope > .rv-block-pin");
+      if (pin) pin.remove();
+    });
+  }
+
+  // ---- Panel Shell (Shared Header + View Mode Shell + Write Mode Shell) -------
   var panel = null;
-  var panelView = null; // "signin" | "form"
-  var panelLogin = null;
+  var panelChrome = null;
+  var viewUI = null;
+  var viewSubTab = "all"; // "all" | "passages"
+  var viewFilter = null;  // null (all reviewers) | login
   var form = null;
+  var panelTab = "comments"; // "comments" | "summary" | "preview"
+  var writeLoginRendered = null;
+  var commentsState = [];
+  var lastRemoved = null;
   var resultBox = null;
   var submitting = false;
   var searching = false;
@@ -572,20 +1107,82 @@
     var size = load("panel", null) || {};
     if (size.w) document.documentElement.style.setProperty("--rv-panel-w", size.w + "px");
     if (size.h) document.documentElement.style.setProperty("--rv-sheet-h", size.h + "px");
-    panel = el("section", { class: "rv-panel", "aria-label": S.panelTitle });
+    panel = el("aside", { class: "rv-panel", "aria-label": S.panelTitle });
     panel.hidden = true;
+    panelChrome = buildPanelChrome();
+    panel.appendChild(resizeHandle());
+    panel.appendChild(panelChrome.head);
+    panel.appendChild(panelChrome.viewHost);
+    panel.appendChild(panelChrome.writeHost);
     document.body.appendChild(panel);
   }
 
-  // The drag handle: the left edge of the column, or the top of the sheet.
+  function buildPanelChrome() {
+    var c = {};
+    c.viewCount = el("span", { class: "rv-mode-count", hidden: "" });
+    c.writeDot = el("span", { class: "rv-mode-dot", "aria-hidden": "true", hidden: "" });
+
+    c.btnView = el("button", {
+      type: "button",
+      class: "rv-mode-btn",
+      "aria-pressed": "false",
+      onclick: function () { setMode("view", true); },
+    }, [el("span", {}, [S.modeView]), c.viewCount]);
+
+    c.btnWrite = el("button", {
+      type: "button",
+      class: "rv-mode-btn",
+      "aria-pressed": "false",
+      onclick: function () { setMode("write", true); },
+    }, [el("span", {}, [S.modeWrite]), c.writeDot]);
+
+    var switcher = canWrite()
+      ? el("div", { class: "rv-mode-switch", role: "group", "aria-label": S.panelTitle }, [c.btnView, c.btnWrite])
+      : el("div", { class: "rv-panel-title-only" }, [
+          el("span", { class: "rv-panel-avatar-icon", "aria-hidden": "true" }, [icon(ICON_DOC)]),
+          el("strong", {}, [S.modeView]),
+          c.viewCount,
+        ]);
+
+    var hideBtn = el("button", {
+      type: "button",
+      class: "rv-icon-btn rv-hide-btn",
+      "aria-label": S.hideSidebar,
+      title: S.hideSidebar,
+      onclick: function () { setMode("hidden"); },
+    }, [
+      el("span", { class: "rv-hide-desktop" }, [icon(ICON_HIDE)]),
+      el("span", { class: "rv-hide-mobile" }, [icon(ICON_HIDE_DOWN)]),
+    ]);
+
+    c.head = el("div", { class: "rv-panel-head" }, [
+      switcher,
+      el("div", { class: "rv-panel-head-actions" }, [hideBtn]),
+    ]);
+    c.viewHost = el("div", { class: "rv-mode-host", hidden: "" });
+    c.writeHost = el("div", { class: "rv-mode-host", hidden: "" });
+    return c;
+  }
+
+  function updateModeCounts() {
+    if (!panelChrome) return;
+    var count = reviews ? reviews.count : 0;
+    setText(panelChrome.viewCount, count ? String(count) : "");
+    panelChrome.viewCount.hidden = !count;
+    var d = form ? formValues() : readDraft();
+    panelChrome.writeDot.hidden = valuesEmpty(d) && !commentsState.length;
+    panelChrome.btnView.setAttribute("aria-pressed", isView() ? "true" : "false");
+    panelChrome.btnWrite.setAttribute("aria-pressed", isWrite() ? "true" : "false");
+  }
+
   function resizeHandle() {
     var h = el("div", { class: "rv-panel-handle", role: "separator", tabindex: "0", "aria-label": S.resize });
     var root = document.documentElement;
     function current() { return isSheet() ? panel.offsetHeight : panel.offsetWidth; }
     function set(px) {
       var sheet = isSheet();
-      var max = sheet ? window.innerHeight - 80 : Math.round(window.innerWidth * 0.7);
-      px = Math.round(Math.max(sheet ? 120 : 320, Math.min(max, px)));
+      var max = sheet ? window.innerHeight - 80 : Math.round(window.innerWidth * 0.62);
+      px = Math.round(Math.max(sheet ? 160 : 320, Math.min(max, px)));
       root.style.setProperty(sheet ? "--rv-sheet-h" : "--rv-panel-w", px + "px");
       h.setAttribute("aria-valuenow", String(px));
       return px;
@@ -626,117 +1223,531 @@
   }
 
   function renderPanel() {
-    if (!isOn()) return;
+    if (!isSidebarOpen()) return;
     ensurePanel();
-    panel.hidden = false;
-    var view = signedIn() ? "form" : "signin";
-    if (view === "form" && !form) form = buildForm();
-    if (view !== panelView || view === "signin" || panelLogin !== myLogin()) {
-      panelView = view;
-      panelLogin = myLogin();
-      panel.textContent = "";
-      panel.appendChild(resizeHandle());
-      panel.appendChild(panelHead());
-      if (view === "signin") panel.appendChild(signInBox());
-      else {
-        panel.appendChild(form.form);
+    panelChrome.viewHost.hidden = !isView();
+    panelChrome.writeHost.hidden = !isWrite();
+
+    if (isView()) {
+      if (!viewUI) {
+        viewUI = buildViewUI();
+        panelChrome.viewHost.appendChild(viewUI.shell);
+      }
+      renderViewPanel();
+    } else if (isWrite()) {
+      if (!form) {
+        form = buildForm();
+        panelChrome.writeHost.appendChild(form.form);
         fillForm(readDraft());
       }
-    }
-    if (view === "form") {
+      if (writeLoginRendered !== myLogin()) {
+        writeLoginRendered = myLogin();
+        renderWriteSubhead();
+        fillForm(readDraft());
+      }
+      updateAuthNotice();
       showResultBox();
-      findExisting();
+      if (signedIn()) findExisting();
+      updateStatus();
+      updateWriteBlockMarkers();
     }
-    updateStatus();
+    updateModeCounts();
   }
 
   function focusPanel() {
     if (!panel || panel.hidden) return;
-    if (panelView === "form") return (form.rec.value ? form.text : form.rec).focus({ preventScroll: true });
-    var f = panel.querySelector(".rv-login a, .rv-panel-body a, button");
-    if (f) f.focus({ preventScroll: true });
-  }
-
-  // The reviewer, the review's status, and a way out of reviewer mode.
-  function panelHead() {
-    var status = el("span", { class: "rv-panel-status", "aria-live": "polite" });
-    var head = el("div", { class: "rv-tray-head rv-panel-head" }, [
-      avatar("rv-tray-me", 36),
-      el("div", { class: "rv-tray-who" }, [el("strong", {}, [S.panelTitle]), status]),
-      el("button", { type: "button", class: "rv-x", "aria-label": S.exitReview, title: S.exitReview, onclick: function () { setMode(false); } }, ["×"]),
-    ]);
-    head.status = status;
-    panel.statusEl = status;
-    return head;
+    if (isView() && viewUI) {
+      (viewSubTab === "passages" ? viewUI.tabPassages : viewUI.tabAll).focus({ preventScroll: true });
+      return;
+    }
+    if (isWrite() && form) {
+      if (panelTab === "comments") {
+        var firstCard = form.cards.querySelector("textarea");
+        if (firstCard) return firstCard.focus({ preventScroll: true });
+        form.tabComments.focus({ preventScroll: true });
+        return;
+      }
+      if (panelTab === "summary") return (form.rec.value ? form.text : form.rec).focus({ preventScroll: true });
+      form.previewPanel.focus({ preventScroll: true });
+    }
   }
 
   function setText(node, s) { if (node && node.textContent !== s) node.textContent = s; }
 
-  function updateStatus() {
-    if (!panel || !panel.statusEl) return;
-    if (panelView !== "form") return setText(panel.statusEl, S.statusSignedOut);
-    var d = readDraft();
-    var disc = myDiscussion(d);
-    var v = formValues();
-    var s;
-    if (searching && !disc) s = S.statusSearching;
-    else if (disc) s = fill(sameValues(v, d.posted) ? S.statusSubmitted : S.statusUnsaved, { n: disc.number });
-    else s = valuesEmpty(v) ? S.statusNew : S.statusDraft;
-    setText(panel.statusEl, s);
-    if (!submitting) {
-      setText(form.submit.lastChild, disc ? fill(S.update, { n: disc.number }) : S.submit);
-      form.submit.disabled = searching && !disc;
+  // ---- View Reviews Mode (Multi-User Reader) ----------------------------------
+  function formatDate(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    try {
+      return new Intl.DateTimeFormat(document.documentElement.lang || "en", { month: "short", day: "numeric", year: "numeric" }).format(d);
+    } catch (e) {
+      return iso.slice(0, 10);
     }
-    var revert = disc && d.posted;
-    setText(form.discard, revert ? S.discardChanges : S.discard);
-    form.discard.hidden = revert ? sameValues(v, d.posted) : valuesEmpty(v);
   }
 
-  function signInMessage(code) {
-    var vars = { repo: repoName(), origin: window.location.origin, error: code };
-    if (code === "denied") return S.signInDenied;
-    if (code === "scope_check_failed") return fill(S.signInScope, vars);
-    if (code === "origin_not_declared") return fill(S.signInOrigin, vars);
-    if (code === "bad_verification_code" || code === "invalid_ticket" || code === "state") return S.signInRetry;
-    return fill(S.signInFailed, vars);
+  function buildViewUI() {
+    var v = {};
+    var allId = id("view-all");
+    var passId = id("view-passages");
+    v.passagesCount = el("span", { class: "rv-tab-count", hidden: "" });
+
+    v.tabAll = el("button", {
+      type: "button", role: "tab", class: "rv-nav-tab", id: id("vtab"),
+      "aria-selected": "true", "aria-controls": allId,
+      onclick: function () { showViewSubTab("all"); },
+    }, [el("span", {}, [S.viewTabAll])]);
+
+    v.tabPassages = el("button", {
+      type: "button", role: "tab", class: "rv-nav-tab", id: id("vtab"),
+      "aria-selected": "false", "aria-controls": passId, tabindex: "-1",
+      onclick: function () { showViewSubTab("passages"); },
+    }, [el("span", {}, [S.viewTabPassages]), v.passagesCount]);
+
+    var tabs = el("div", { class: "rv-tabs rv-panel-tabs rv-panel-tabs-2", role: "tablist", "aria-label": S.modeView }, [v.tabAll, v.tabPassages]);
+    tabs.addEventListener("keydown", function (ev) {
+      if (["ArrowLeft", "ArrowRight", "Home", "End"].indexOf(ev.key) === -1) return;
+      ev.preventDefault();
+      var next = (ev.key === "ArrowRight" || ev.key === "End") ? "passages" : "all";
+      showViewSubTab(next);
+      (next === "passages" ? v.tabPassages : v.tabAll).focus();
+    });
+
+    v.nav = el("div", { class: "rv-panel-nav" }, [tabs]);
+    v.filterBar = el("div", { class: "rv-filter-bar", hidden: "" });
+
+    v.allPane = el("div", { id: allId, role: "tabpanel", class: "rv-view", "aria-labelledby": v.tabAll.id });
+    v.passagesPane = el("div", { id: passId, role: "tabpanel", class: "rv-view", "aria-labelledby": v.tabPassages.id, hidden: "" });
+
+    v.body = el("div", { class: "rv-panel-body" }, [
+      v.allPane,
+      v.passagesPane,
+      el("p", { id: "rv-view-help", class: "rv-sr-only" }, [S.viewPassageHelp]),
+    ]);
+
+    // Intercept anchor clicks pointing to paper blocks inside rendered summaries/comments.
+    v.body.addEventListener("click", function (ev) {
+      var a = ev.target.closest && ev.target.closest("a[href]");
+      if (!a) return;
+      var href = a.getAttribute("href") || "";
+      var hashIdx = href.indexOf("#");
+      if (hashIdx === -1) return;
+      var targetId = href.slice(hashIdx + 1);
+      if (targetId && document.getElementById(targetId)) {
+        var base = href.slice(0, hashIdx);
+        if (!base || base === paperUrl()) {
+          ev.preventDefault();
+          jumpToBlock(targetId);
+        }
+      }
+    });
+
+    v.footSummary = el("div", { class: "rv-view-summary" });
+    v.footCta = el("button", {
+      type: "button",
+      class: "rv-tray-quiet rv-view-write-btn",
+      onclick: function () { setMode("write", true); },
+    }, [S.viewWriteCta]);
+    v.footGh = el("a", {
+      class: "rv-tray-link",
+      href: categoryUrl(),
+      target: "_blank",
+      rel: "noopener",
+    }, [S.viewOnGitHub]);
+
+    v.foot = el("div", { class: "rv-tray-foot rv-panel-foot rv-view-foot" }, [
+      el("div", { class: "rv-view-foot-top" }, [v.footSummary, v.footGh]),
+      canWrite() ? v.footCta : null,
+    ]);
+
+    v.shell = el("div", { class: "rv-view-shell" }, [v.nav, v.filterBar, v.body, v.foot]);
+    return v;
   }
 
-  // Shown instead of the form while signed out (sign-in cancelled, expired, or
-  // signed out). The draft is kept and comes back after signing in.
-  function signInBox() {
-    var box = el("div", { class: "rv-panel-body" });
-    if (signInError) {
-      box.appendChild(el("p", { class: "rv-error", role: "alert" }, [signInMessage(signInError)]));
-      signInError = null;
-    } else if (authLost) {
-      box.appendChild(el("p", { class: "rv-error", role: "alert" }, [S.signInAgain]));
-    }
-    if (!canSignIn()) {
-      box.appendChild(el("p", { class: "rv-error", role: "alert" }, [S.noService]));
-      return box;
-    }
-    box.appendChild(el("div", { class: "rv-login" }, [
-      el("a", { class: "btn btn-sm btn-dark", href: "#", role: "button", onclick: signIn }, [S.signIn]),
-      el("small", { class: "rv-login-why" }, [" " + S.signInWhy]),
-    ]));
-    return box;
+  function showViewSubTab(sub) {
+    if (!viewUI) return;
+    viewSubTab = sub;
+    var isPass = sub === "passages";
+    viewUI.tabAll.setAttribute("aria-selected", isPass ? "false" : "true");
+    viewUI.tabPassages.setAttribute("aria-selected", isPass ? "true" : "false");
+    viewUI.tabAll.tabIndex = isPass ? -1 : 0;
+    viewUI.tabPassages.tabIndex = isPass ? 0 : -1;
+    viewUI.allPane.hidden = isPass;
+    viewUI.passagesPane.hidden = !isPass;
   }
 
+  function renderFilterBar(list) {
+    viewUI.filterBar.textContent = "";
+    if (list.length <= 1) {
+      viewUI.filterBar.hidden = true;
+      return;
+    }
+    viewUI.filterBar.hidden = false;
+    var allBtn = el("button", {
+      type: "button",
+      class: "rv-filter-pill",
+      "aria-pressed": viewFilter === null ? "true" : "false",
+      onclick: function () {
+        viewFilter = null;
+        renderViewPanel();
+        if (isView()) { detachBlocks(); attachViewBlocks(); }
+      },
+    }, [S.viewFilterAll + " (" + list.length + ")"]);
+    viewUI.filterBar.appendChild(allBtn);
+
+    list.forEach(function (r) {
+      var active = viewFilter && viewFilter.toLowerCase() === r.login.toLowerCase();
+      var pill = el("button", {
+        type: "button",
+        class: "rv-filter-pill",
+        "aria-pressed": active ? "true" : "false",
+        onclick: function () {
+          viewFilter = active ? null : r.login;
+          renderViewPanel();
+          if (isView()) { detachBlocks(); attachViewBlocks(); }
+        },
+      }, [
+        avatar("rv-filter-avatar", 18, r.login, r.avatar),
+        el("span", {}, ["@" + r.login]),
+      ]);
+      viewUI.filterBar.appendChild(pill);
+    });
+  }
+
+  function renderReviewCard(r) {
+    var recPill = r.recommendation
+      ? el("span", { class: "rv-rec-pill", "data-rec": r.recommendation }, [S["rec_" + r.recommendation] || r.recommendation])
+      : null;
+
+    var metaBits = [];
+    if (r.version) metaBits.push("v" + r.version.replace(/^v/i, ""));
+    var dt = formatDate(r.updated);
+    if (dt) metaBits.push(dt);
+
+    var authorNode = r.url
+      ? el("a", { class: "rv-review-author", href: r.url, target: "_blank", rel: "noopener" }, ["@" + r.login])
+      : el("span", { class: "rv-review-author" }, ["@" + r.login]);
+
+    var head = el("div", { class: "rv-review-card-head" }, [
+      avatar("rv-review-avatar", 30, r.login, r.avatar),
+      el("div", { class: "rv-review-who" }, [
+        authorNode,
+        metaBits.length ? el("span", { class: "rv-review-date" }, [metaBits.join(" · ")]) : null,
+      ]),
+      recPill,
+    ]);
+
+    var children = [head];
+
+    if (r.coi && r.coiText) {
+      children.push(el("p", { class: "rv-review-coi" }, [
+        el("strong", {}, [S.coiLabel + ": "]),
+        r.coiText,
+      ]));
+    }
+
+    if (r.hasBody) {
+      if (r.summary) {
+        var mdBox = el("div", { class: "rv-review-body markdown-body" });
+        renderLocalMarkdown(mdBox, r.summary, "");
+        children.push(mdBox);
+      }
+      if (r.structuredComments && r.comments.length) {
+        var notesList = el("div", { class: "rv-review-notes" });
+        r.comments.forEach(function (c) {
+          var jumpBtn = el("button", {
+            type: "button",
+            class: "rv-card-jump",
+            title: fill(S.commentJump, { label: c.label }),
+            onclick: function () { jumpToBlock(c.blockId); },
+          }, [
+            el("span", { class: "rv-card-pilcrow", "aria-hidden": "true" }, ["¶"]),
+            el("span", { class: "rv-card-label" }, [c.label]),
+          ]);
+          var quoteNode = c.quote
+            ? el("blockquote", {
+                class: "rv-card-quote",
+                title: c.quote,
+                onclick: function () { quoteNode.classList.toggle("rv-card-quote-open"); },
+              }, [el("span", { class: "rv-card-quote-text" }, [c.quote])])
+            : null;
+          var noteBody = el("div", { class: "rv-note-body markdown-body" });
+          renderLocalMarkdown(noteBody, c.body, "");
+          var note = el("div", { class: "rv-review-note", "data-rv-block-id": c.blockId }, [jumpBtn, quoteNode, noteBody]);
+          note.addEventListener("mouseenter", function () { setActiveBlock(c.blockId); });
+          note.addEventListener("mouseleave", function () { setActiveBlock(null); });
+          notesList.appendChild(note);
+        });
+        children.push(notesList);
+      }
+    } else {
+      children.push(el("p", { class: "rv-review-fallback" }, [S.viewNoBody]));
+    }
+
+    if (r.url) {
+      var footParts = [];
+      if (r.replies > 0) footParts.push(el("span", { class: "rv-review-replies" }, [fill(S.viewReplies, { n: r.replies })]));
+      footParts.push(el("a", { class: "rv-review-gh-link", href: r.url, target: "_blank", rel: "noopener" }, [
+        r.number ? fill(S.viewDiscussion, { n: r.number }) : S.viewReadOnGitHub,
+        icon(ICON_EXTERNAL),
+      ]));
+      children.push(el("div", { class: "rv-review-card-foot" }, footParts));
+    }
+
+    return el("article", { class: "rv-review-card" }, children);
+  }
+
+  function renderPassageThreadCard(g) {
+    var jumpBtn = el("button", {
+      type: "button",
+      class: "rv-card-jump",
+      title: fill(S.commentJump, { label: g.label }),
+      onclick: function () { jumpToBlock(g.blockId); },
+    }, [
+      el("span", { class: "rv-card-pilcrow", "aria-hidden": "true" }, ["¶"]),
+      el("span", { class: "rv-card-label" }, [g.label]),
+    ]);
+    var countLabel = el("span", { class: "rv-thread-count" }, [fill(S.commentCount, { n: g.items.length })]);
+
+    var quoteNode = g.quote
+      ? el("blockquote", {
+          class: "rv-card-quote",
+          title: g.quote,
+          onclick: function () { quoteNode.classList.toggle("rv-card-quote-open"); },
+        }, [el("span", { class: "rv-card-quote-text" }, [g.quote])])
+      : null;
+
+    var itemsList = el("div", { class: "rv-thread-list" }, g.items.map(function (it) {
+      var body = el("div", { class: "rv-note-body markdown-body" });
+      renderLocalMarkdown(body, it.body, "");
+      var author = it.url
+        ? el("a", { class: "rv-thread-author", href: it.url, target: "_blank", rel: "noopener" }, ["@" + it.login])
+        : el("span", { class: "rv-thread-author" }, ["@" + it.login]);
+      var recTag = it.recommendation
+        ? el("span", { class: "rv-rec-pill rv-rec-pill-sm", "data-rec": it.recommendation }, [S["rec_" + it.recommendation] || it.recommendation])
+        : null;
+      return el("div", { class: "rv-thread-item" }, [
+        el("div", { class: "rv-thread-item-head" }, [
+          avatar("rv-thread-avatar", 20, it.login, it.avatar),
+          author,
+          recTag,
+        ]),
+        body,
+      ]);
+    }));
+
+    var card = el("article", { class: "rv-card rv-thread-card", "data-rv-block-id": g.blockId }, [
+      el("div", { class: "rv-card-head" }, [jumpBtn, countLabel]),
+      quoteNode,
+      itemsList,
+    ]);
+    card.addEventListener("mouseenter", function () { setActiveBlock(g.blockId); });
+    card.addEventListener("mouseleave", function () { setActiveBlock(null); });
+    return card;
+  }
+
+  function renderViewPanel() {
+    if (!viewUI) return;
+    var list = (reviews && reviews.reviewers) || [];
+    if (viewFilter && !list.some(function (r) { return r.login.toLowerCase() === viewFilter.toLowerCase(); })) {
+      viewFilter = null;
+    }
+    renderFilterBar(list);
+
+    var filtered = viewFilter
+      ? list.filter(function (r) { return r.login.toLowerCase() === viewFilter.toLowerCase(); })
+      : list;
+    var passages = groupedPassages(viewFilter);
+
+    setText(viewUI.passagesCount, passages.length ? String(passages.length) : "");
+    viewUI.passagesCount.hidden = !passages.length;
+
+    // Pane 1: All reviews
+    viewUI.allPane.textContent = "";
+    if (reviewsLoading && !list.length) {
+      viewUI.allPane.appendChild(el("div", { class: "rv-empty" }, [
+        el("p", { class: "rv-empty-body" }, [S.viewLoading]),
+      ]));
+    } else if (!filtered.length) {
+      viewUI.allPane.appendChild(el("div", { class: "rv-empty" }, [
+        el("div", { class: "rv-empty-icon", "aria-hidden": "true" }, [icon(ICON_DOC)]),
+        el("p", { class: "rv-empty-title" }, [S.viewEmptyTitle]),
+        el("p", { class: "rv-empty-body" }, [S.viewEmptyBody]),
+        canWrite() ? el("button", {
+          type: "button",
+          class: "rv-empty-link",
+          onclick: function () { setMode("write", true); },
+        }, [S.viewEmptyAction]) : null,
+      ]));
+    } else {
+      var listWrap = el("div", { class: "rv-review-list" });
+      filtered.forEach(function (r) { listWrap.appendChild(renderReviewCard(r)); });
+      viewUI.allPane.appendChild(listWrap);
+    }
+
+    // Pane 2: Grouped by passage
+    viewUI.passagesPane.textContent = "";
+    if (!passages.length) {
+      viewUI.passagesPane.appendChild(el("div", { class: "rv-empty" }, [
+        el("div", { class: "rv-empty-icon", "aria-hidden": "true" }, [icon(ICON_COMMENT)]),
+        el("p", { class: "rv-empty-title" }, [S.viewPassagesEmptyTitle]),
+        el("p", { class: "rv-empty-body" }, [S.viewPassagesEmptyBody]),
+        list.length ? el("button", {
+          type: "button",
+          class: "rv-empty-link",
+          onclick: function () { showViewSubTab("all"); },
+        }, [S.viewPassagesEmptyAction]) : null,
+      ]));
+    } else {
+      var cardsWrap = el("div", { class: "rv-cards" });
+      passages.forEach(function (g) { cardsWrap.appendChild(renderPassageThreadCard(g)); });
+      viewUI.passagesPane.appendChild(cardsWrap);
+    }
+
+    // Footer breakdown
+    var recCounts = {};
+    list.forEach(function (r) {
+      if (r.recommendation) recCounts[r.recommendation] = (recCounts[r.recommendation] || 0) + 1;
+    });
+    var summaryBits = [fill(S.viewSummaryCount, { n: list.length })];
+    RECS.forEach(function (k) {
+      if (recCounts[k]) summaryBits.push(recCounts[k] + " " + S["rec_" + k]);
+    });
+    setText(viewUI.footSummary, summaryBits.join(" · "));
+
+    if (canWrite()) {
+      var d = form ? formValues() : readDraft();
+      var hasDraft = !valuesEmpty(d) || commentsState.length > 0;
+      setText(viewUI.footCta, hasDraft ? S.viewContinueCta : S.viewWriteCta);
+    }
+  }
+
+  function focusPassageThread(blockId) {
+    if (!viewUI) return;
+    showViewSubTab("passages");
+    var card = viewUI.passagesPane.querySelector('.rv-thread-card[data-rv-block-id="' + blockId + '"]');
+    if (!card && viewFilter) {
+      viewFilter = null;
+      renderViewPanel();
+      card = viewUI.passagesPane.querySelector('.rv-thread-card[data-rv-block-id="' + blockId + '"]');
+    }
+    if (card) {
+      card.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
+      card.classList.remove("rv-card-pulse");
+      void card.offsetWidth;
+      card.classList.add("rv-card-pulse");
+      setTimeout(function () { card.classList.remove("rv-card-pulse"); }, 950);
+    }
+  }
+
+  // ---- Write Review Mode (Structured Comment Cards + Summary + Preview) -------
   var uid = 0;
   function id(name) { return "rv-" + name + "-" + (++uid); }
 
-  // The review form, built once and kept while the page is open.
+  function autoSize(ta) {
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = Math.min(260, Math.max(72, ta.scrollHeight)) + "px";
+  }
+
+  function renderWriteSubhead() {
+    if (!form) return;
+    form.subhead.textContent = "";
+    var a = getAuth();
+    var lead = a
+      ? avatar("rv-write-avatar", 24)
+      : el("span", { class: "rv-write-avatar-icon", "aria-hidden": "true" }, [icon(ICON_DOC)]);
+    form.subhead.appendChild(lead);
+    form.subhead.appendChild(form.statusEl);
+    if (a) {
+      form.subhead.appendChild(el("button", {
+        type: "button",
+        class: "rv-write-signout",
+        onclick: signOut,
+      }, [S.signOut]));
+    }
+  }
+
   function buildForm() {
     var f = {};
 
-    // Recommendation
+    // Compact write-mode status strip
+    f.statusEl = el("span", { class: "rv-panel-status", "aria-live": "polite" });
+    f.subhead = el("div", { class: "rv-write-subhead" });
+
+    // Top view switcher (segmented tabs)
+    var commentsPaneId = id("pane-comments");
+    var summaryPaneId = id("pane-summary");
+    var previewPaneId = id("pane-preview");
+
+    f.tabCommentsCount = el("span", { class: "rv-tab-count", hidden: "" });
+    f.tabSummaryDot = el("span", { class: "rv-tab-dot", "aria-hidden": "true", hidden: "" });
+
+    f.tabComments = el("button", {
+      type: "button", role: "tab", class: "rv-nav-tab", id: id("tab"),
+      "aria-selected": "true", "aria-controls": commentsPaneId,
+      onclick: function () { showView("comments"); },
+    }, [el("span", {}, [S.tabComments]), f.tabCommentsCount]);
+
+    f.tabSummary = el("button", {
+      type: "button", role: "tab", class: "rv-nav-tab", id: id("tab"),
+      "aria-selected": "false", "aria-controls": summaryPaneId, tabindex: "-1",
+      onclick: function () { showView("summary"); },
+    }, [el("span", {}, [S.tabSummary]), f.tabSummaryDot]);
+
+    f.tabPreview = el("button", {
+      type: "button", role: "tab", class: "rv-nav-tab", id: id("tab"),
+      "aria-selected": "false", "aria-controls": previewPaneId, tabindex: "-1",
+      onclick: function () { showView("preview"); },
+    }, [el("span", {}, [S.tabPreview])]);
+
+    var navTabs = [f.tabComments, f.tabSummary, f.tabPreview];
+    var navOrder = ["comments", "summary", "preview"];
+    var nav = el("div", { class: "rv-panel-nav" }, [
+      el("div", { class: "rv-tabs rv-panel-tabs", role: "tablist", "aria-label": S.modeWrite }, navTabs),
+    ]);
+    nav.addEventListener("keydown", function (ev) {
+      var idx = navTabs.indexOf(document.activeElement);
+      if (idx === -1) return;
+      var next = idx;
+      if (ev.key === "ArrowRight") next = (idx + 1) % navTabs.length;
+      else if (ev.key === "ArrowLeft") next = (idx + navTabs.length - 1) % navTabs.length;
+      else if (ev.key === "Home") next = 0;
+      else if (ev.key === "End") next = navTabs.length - 1;
+      else return;
+      ev.preventDefault();
+      showView(navOrder[next]);
+      navTabs[next].focus();
+    });
+
+    // View 1: Per-paragraph comment cards
+    f.undoBar = el("div", { class: "rv-undo", role: "status", hidden: "" });
+    f.emptyState = el("div", { class: "rv-empty" }, [
+      el("div", { class: "rv-empty-icon", "aria-hidden": "true" }, [icon(ICON_COMMENT)]),
+      el("p", { class: "rv-empty-title" }, [S.commentsEmptyTitle]),
+      el("p", { class: "rv-empty-body" }, [S.commentsEmptyBody]),
+      el("button", {
+        type: "button",
+        class: "rv-empty-link",
+        onclick: function () { showView("summary"); form.rec.focus(); },
+      }, [S.commentsEmptyAction]),
+    ]);
+    f.cards = el("div", { class: "rv-cards" });
+    f.commentsPanel = el("div", {
+      id: commentsPaneId, role: "tabpanel", class: "rv-view",
+      "aria-labelledby": f.tabComments.id,
+    }, [f.undoBar, f.emptyState, f.cards]);
+
+    // View 2: Overall summary, recommendation & competing interests
     var recId = id("rec");
     f.rec = el("select", { id: recId, class: "form-select rv-select", required: "" }, [el("option", { value: "" }, [S.recChoose])].concat(
       RECS.map(function (r) { return el("option", { value: r }, [S["rec_" + r]]); })));
     f.recErr = el("p", { id: id("err"), class: "rv-field-error", hidden: "" });
-    var recField = el("div", { class: "rv-field" }, [el("label", { for: recId, class: "rv-field-label" }, [S.recommendation]), f.rec, f.recErr]);
+    var recField = el("div", { class: "rv-field" }, [
+      el("label", { for: recId, class: "rv-field-label" }, [S.recommendation]),
+      f.rec, f.recErr,
+    ]);
 
-    // Competing interests
     var coiId = id("coi"), coiTextId = id("coi-text"), coiHintId = id("hint");
     f.coi = el("input", { type: "checkbox", id: coiId, "aria-controls": coiTextId });
     f.coiText = el("textarea", { id: coiTextId, class: "form-control", rows: "2", "aria-describedby": coiHintId });
@@ -751,60 +1762,89 @@
       f.coiWrap,
     ]);
 
-    // Review text, with Write/Preview tabs
-    var labelId = id("label"), hintId = id("hint"), writeId = id("write"), previewId = id("preview");
-    f.text = el("textarea", { id: id("text"), class: "form-control rv-text", rows: "12", "aria-labelledby": labelId, "aria-describedby": hintId, placeholder: S.placeholder });
-    f.textErr = el("p", { id: id("err"), class: "rv-field-error", hidden: "" });
-    f.preview = el("div", { class: "rv-preview markdown-body" });
-    f.writePanel = el("div", { id: writeId, role: "tabpanel", class: "rv-tabpanel" }, [f.text]);
-    f.previewPanel = el("div", { id: previewId, role: "tabpanel", class: "rv-tabpanel", tabindex: "0", hidden: "" }, [f.preview]);
-    f.tabWrite = el("button", { type: "button", role: "tab", class: "rv-tab", id: id("tab"), "aria-selected": "true", "aria-controls": writeId, onclick: function () { showTab(false); } }, [S.write]);
-    f.tabPreview = el("button", { type: "button", role: "tab", class: "rv-tab", id: id("tab"), "aria-selected": "false", "aria-controls": previewId, tabindex: "-1", onclick: function () { showTab(true); } }, [S.preview]);
-    f.writePanel.setAttribute("aria-labelledby", f.tabWrite.id);
-    f.previewPanel.setAttribute("aria-labelledby", f.tabPreview.id);
-    var tabs = el("div", { class: "rv-tabs", role: "tablist", "aria-labelledby": labelId }, [f.tabWrite, f.tabPreview]);
-    tabs.addEventListener("keydown", function (ev) {
-      if (["ArrowLeft", "ArrowRight", "Home", "End"].indexOf(ev.key) === -1) return;
-      ev.preventDefault();
-      var preview = ev.key === "ArrowRight" || ev.key === "End";
-      showTab(preview);
-      (preview ? f.tabPreview : f.tabWrite).focus();
+    var textId = id("text"), hintId = id("hint");
+    f.text = el("textarea", {
+      id: textId, class: "form-control rv-text", rows: "8",
+      "aria-describedby": hintId, placeholder: S.placeholder,
     });
-    f.count = el("span", { class: "rv-count", "aria-hidden": "true" });
-    var textField = el("div", { class: "rv-field rv-field-grow" }, [
-      el("div", { class: "rv-field-row" }, [el("span", { id: labelId, class: "rv-field-label" }, [S.reviewLabel]), tabs]),
-      f.writePanel, f.previewPanel,
-      el("p", { id: hintId, class: "rv-field-hint" }, [el("span", {}, [fill(S.reviewHint, { min: minLength() })]), f.count]),
+    f.textErr = el("p", { id: id("err"), class: "rv-field-error", hidden: "" });
+    var summaryField = el("div", { class: "rv-field rv-field-grow" }, [
+      el("label", { for: textId, class: "rv-field-label" }, [S.reviewLabel]),
+      f.text,
+      el("p", { id: hintId, class: "rv-field-hint" }, [S.reviewHint]),
       f.textErr,
     ]);
 
-    // Foot: post or update, and what happens to it
-    f.submit = el("button", { type: "submit", class: "rv-tray-submit" }, [icon(ICON_GITHUB), el("span", {}, [S.submit])]);
+    f.summaryPanel = el("div", {
+      id: summaryPaneId, role: "tabpanel", class: "rv-view",
+      "aria-labelledby": f.tabSummary.id, hidden: "",
+    }, [recField, coiField, summaryField]);
+
+    // View 3: Full compiled preview
+    f.previewMeta = el("div", { class: "rv-preview-meta" });
+    f.preview = el("div", { class: "rv-preview markdown-body" });
+    f.preview.addEventListener("click", function (ev) {
+      var a = ev.target.closest && ev.target.closest("a[href]");
+      if (!a) return;
+      var href = a.getAttribute("href") || "";
+      var hashIdx = href.indexOf("#");
+      if (hashIdx === -1) return;
+      var targetId = href.slice(hashIdx + 1);
+      if (targetId && document.getElementById(targetId)) {
+        var base = href.slice(0, hashIdx);
+        if (!base || base === paperUrl()) {
+          ev.preventDefault();
+          jumpToBlock(targetId);
+        }
+      }
+    });
+    f.previewPanel = el("div", {
+      id: previewPaneId, role: "tabpanel", class: "rv-view",
+      "aria-labelledby": f.tabPreview.id, tabindex: "0", hidden: "",
+    }, [f.previewMeta, f.preview]);
+
+    f.result = el("div", { class: "rv-panel-result" });
+    f.authAlert = el("p", { class: "rv-error", role: "alert", hidden: "" });
+    f.announce = el("p", { class: "rv-sr-only", "aria-live": "polite" });
+    f.body = el("div", { class: "rv-panel-body" }, [
+      f.result,
+      f.authAlert,
+      f.commentsPanel,
+      f.summaryPanel,
+      f.previewPanel,
+      el("p", { id: "rv-ref-help", class: "rv-sr-only" }, [S.refHelp]),
+      f.announce,
+    ]);
+
+    f.count = el("span", { class: "rv-count" });
     f.error = el("p", { class: "rv-error", role: "alert", hidden: "" });
     f.storage = el("p", { class: "rv-error", role: "alert", hidden: "" }, [S.noStorage]);
+    f.submit = el("button", { type: "submit", class: "rv-tray-submit" }, [icon(ICON_GITHUB), el("span", {}, [S.submit])]);
+    f.signInBtn = el("a", {
+      class: "rv-tray-submit",
+      href: "#",
+      role: "button",
+      hidden: "",
+      onclick: signIn,
+    }, [icon(ICON_GITHUB), el("span", {}, [S.signInSubmit])]);
     f.discard = el("button", { type: "button", class: "rv-tray-link", onclick: discardDraft }, [S.discard]);
-    f.announce = el("p", { class: "rv-sr-only", "aria-live": "polite" });
+
     var foot = el("div", { class: "rv-tray-foot rv-panel-foot" }, [
+      el("div", { class: "rv-foot-stats" }, [f.count]),
       f.error,
       f.submit,
+      f.signInBtn,
       el("div", { class: "rv-tray-note" }, [el("span", {}, [fill(S.submitNote, { repo: repoName() })]), f.discard]),
       f.storage,
     ]);
 
-    f.result = el("div", { class: "rv-panel-result" });
-    f.body = el("div", { class: "rv-panel-body" }, [
-      f.result,
-      recField, coiField, textField,
-      el("p", { id: "rv-ref-help", class: "rv-sr-only" }, [S.refHelp]),
-      f.announce,
-    ]);
-    f.form = el("form", { class: "rv-form", novalidate: "", "aria-label": S.panelTitle }, [f.body, foot]);
+    f.form = el("form", { class: "rv-form", novalidate: "", "aria-label": S.modeWrite }, [f.subhead, nav, f.body, foot]);
 
     f.form.addEventListener("submit", submitReview);
     f.form.addEventListener("input", function (ev) {
       clearFieldError(ev.target);
+      if (f.error && !f.error.hidden) f.error.hidden = true;
       updateCoi();
-      updateCount();
       updateStatus();
       queueSave();
     });
@@ -818,25 +1858,304 @@
     return f;
   }
 
+  function updateAuthNotice() {
+    if (!form) return;
+    form.authAlert.textContent = "";
+    if (signInError) {
+      form.authAlert.textContent = signInMessage(signInError);
+      form.authAlert.hidden = false;
+      signInError = null;
+    } else if (authLost) {
+      form.authAlert.textContent = S.signInAgain;
+      form.authAlert.hidden = false;
+    } else if (!signedIn() && !canSignIn()) {
+      form.authAlert.textContent = S.noService;
+      form.authAlert.hidden = false;
+    } else {
+      form.authAlert.hidden = true;
+    }
+  }
+
+  function updateStatus() {
+    if (!form) return;
+    var d = readDraft();
+    var disc = myDiscussion(d);
+    var v = formValues();
+    var isAuthed = signedIn();
+    var commentCount = commentsState.length;
+    var filledComments = nonEmptyComments(v).length;
+
+    var s;
+    if (!isAuthed) {
+      s = valuesEmpty(v) && !commentCount ? S.statusSignedOut : S.statusDraftSignedOut;
+    } else if (searching && !disc) {
+      s = S.statusSearching;
+    } else if (disc) {
+      s = fill(sameValues(v, d.posted) ? S.statusSubmitted : S.statusUnsaved, { n: disc.number });
+    } else {
+      s = valuesEmpty(v) && !commentCount ? S.statusNew : S.statusDraft;
+    }
+    setText(form.statusEl, s);
+
+    setText(form.tabCommentsCount, commentCount ? String(commentCount) : "");
+    form.tabCommentsCount.hidden = !commentCount;
+    form.tabSummaryDot.hidden = !v.rec;
+
+    var chars = reviewCharCount(v);
+    var min = minLength();
+    var parts = [];
+    if (filledComments > 0) parts.push(fill(S.commentCount, { n: filledComments }));
+    parts.push(fill(S.count, { n: chars }));
+    if (chars < min) parts.push(fill(S.minHint, { min: min }));
+    setText(form.count, parts.join(" · "));
+    form.count.classList.toggle("rv-count-short", chars < min);
+
+    if (!submitting) {
+      if (isAuthed) {
+        form.submit.hidden = false;
+        form.signInBtn.hidden = true;
+        setText(form.submit.lastChild, disc ? fill(S.update, { n: disc.number }) : S.submit);
+        form.submit.disabled = searching && !disc;
+      } else {
+        form.submit.hidden = true;
+        form.signInBtn.hidden = !canSignIn();
+      }
+    }
+
+    var revert = isAuthed && disc && d.posted;
+    setText(form.discard, revert ? S.discardChanges : S.discard);
+    form.discard.hidden = revert ? sameValues(v, d.posted) : (valuesEmpty(v) && commentCount === 0);
+    updateModeCounts();
+    updateEdgeToggle();
+  }
+
+  function showView(view) {
+    if (!form) return;
+    panelTab = view;
+    var map = {
+      comments: [form.tabComments, form.commentsPanel],
+      summary: [form.tabSummary, form.summaryPanel],
+      preview: [form.tabPreview, form.previewPanel],
+    };
+    ["comments", "summary", "preview"].forEach(function (k) {
+      var active = k === view;
+      map[k][0].setAttribute("aria-selected", active ? "true" : "false");
+      map[k][0].tabIndex = active ? 0 : -1;
+      map[k][1].hidden = !active;
+    });
+    if (view === "preview") renderPreview();
+    if (view === "comments") {
+      form.cards.querySelectorAll("textarea.rv-card-input").forEach(autoSize);
+    }
+  }
+
+  function renderUndoBar() {
+    if (!form) return;
+    form.undoBar.textContent = "";
+    if (!lastRemoved) {
+      form.undoBar.hidden = true;
+      return;
+    }
+    var item = lastRemoved;
+    form.undoBar.appendChild(el("span", {}, [fill(S.commentRemoved, { label: item.comment.label })]));
+    form.undoBar.appendChild(el("button", {
+      type: "button",
+      class: "rv-undo-btn",
+      onclick: function () {
+        commentsState.splice(Math.min(item.index, commentsState.length), 0, item.comment);
+        commentsState = sortCommentsByDocument(commentsState);
+        lastRemoved = null;
+        renderCards(item.comment.id);
+        if (isWrite()) updateWriteBlockMarkers();
+        updateStatus();
+        queueSave();
+      },
+    }, [S.commentUndo]));
+    form.undoBar.hidden = false;
+  }
+
+  function buildCardElement(c) {
+    var ta = el("textarea", {
+      class: "form-control rv-card-input",
+      rows: "2",
+      placeholder: S.commentPlaceholder,
+      "aria-label": c.label,
+    });
+    ta.value = c.body || "";
+    ta.addEventListener("input", function () {
+      c.body = ta.value;
+      autoSize(ta);
+      if (isWrite()) updateWriteBlockMarkers();
+      updateStatus();
+      queueSave();
+    });
+    ta.addEventListener("blur", flushDraft);
+
+    var jumpBtn = el("button", {
+      type: "button",
+      class: "rv-card-jump",
+      title: fill(S.commentJump, { label: c.label }),
+      onclick: function () { jumpToBlock(c.blockId); },
+    }, [
+      el("span", { class: "rv-card-pilcrow", "aria-hidden": "true" }, ["¶"]),
+      el("span", { class: "rv-card-label" }, [c.label]),
+    ]);
+
+    var removeBtn = el("button", {
+      type: "button",
+      class: "rv-card-remove",
+      title: fill(S.commentRemove, { label: c.label }),
+      "aria-label": fill(S.commentRemove, { label: c.label }),
+      onclick: function () { removeComment(c.id); },
+    }, [icon(ICON_TRASH)]);
+
+    var quoteNode = c.quote
+      ? el("blockquote", {
+          class: "rv-card-quote",
+          title: c.quote,
+          onclick: function () { quoteNode.classList.toggle("rv-card-quote-open"); },
+        }, [el("span", { class: "rv-card-quote-text" }, [c.quote])])
+      : null;
+
+    var card = el("article", {
+      class: "rv-card",
+      "data-rv-comment-id": c.id,
+      "data-rv-block-id": c.blockId,
+    }, [
+      el("div", { class: "rv-card-head" }, [jumpBtn, removeBtn]),
+      quoteNode,
+      ta,
+    ]);
+
+    card.addEventListener("mouseenter", function () { setActiveBlock(c.blockId); });
+    card.addEventListener("mouseleave", function () {
+      if (!card.contains(document.activeElement)) setActiveBlock(null);
+    });
+    card.addEventListener("focusin", function () {
+      card.classList.add("rv-card-focused");
+      setActiveBlock(c.blockId);
+    });
+    card.addEventListener("focusout", function (ev) {
+      if (!card.contains(ev.relatedTarget)) {
+        card.classList.remove("rv-card-focused");
+        setActiveBlock(null);
+      }
+    });
+    return card;
+  }
+
+  function renderCards(focusCommentId) {
+    if (!form) return;
+    form.cards.textContent = "";
+    form.emptyState.hidden = commentsState.length > 0;
+    renderUndoBar();
+    var focusTa = null;
+    commentsState.forEach(function (c) {
+      var card = buildCardElement(c);
+      form.cards.appendChild(card);
+      var ta = card.querySelector("textarea.rv-card-input");
+      autoSize(ta);
+      if (focusCommentId && c.id === focusCommentId) focusTa = ta;
+    });
+    if (focusTa) {
+      var focusCard = focusTa.closest(".rv-card");
+      if (focusCard) {
+        focusCard.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
+        focusCard.classList.add("rv-card-pulse");
+        setTimeout(function () { focusCard.classList.remove("rv-card-pulse"); }, 900);
+      }
+      focusTa.focus({ preventScroll: true });
+    }
+  }
+
+  function removeComment(commentId) {
+    var idx = -1;
+    for (var i = 0; i < commentsState.length; i++) {
+      if (commentsState[i].id === commentId) { idx = i; break; }
+    }
+    if (idx === -1) return;
+    var removed = commentsState.splice(idx, 1)[0];
+    setActiveBlock(null);
+    lastRemoved = removed.body.trim() ? { comment: removed, index: idx } : null;
+    renderCards();
+    if (isWrite()) updateWriteBlockMarkers();
+    updateStatus();
+    flushDraft();
+  }
+
+  function openOrCreateComment(b) {
+    var blockId = b.id;
+    var label = b.getAttribute("data-rv-label") || blockId;
+    var existing = commentsState.filter(function (c) { return c.blockId === blockId; })[0];
+    lastRemoved = null;
+    showView("comments");
+
+    if (existing) {
+      if (!existing.quote) existing.quote = blockText(b);
+      var card = form.cards.querySelector('.rv-card[data-rv-comment-id="' + existing.id + '"]');
+      if (card) {
+        card.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
+        card.classList.remove("rv-card-pulse");
+        void card.offsetWidth;
+        card.classList.add("rv-card-pulse");
+        setTimeout(function () { card.classList.remove("rv-card-pulse"); }, 900);
+        var ta = card.querySelector("textarea");
+        if (ta) ta.focus({ preventScroll: true });
+      } else {
+        renderCards(existing.id);
+      }
+    } else {
+      var item = {
+        id: newCommentId(),
+        blockId: blockId,
+        label: label,
+        quote: blockText(b),
+        body: "",
+      };
+      commentsState.push(item);
+      commentsState = sortCommentsByDocument(commentsState);
+      renderCards(item.id);
+      updateWriteBlockMarkers();
+      updateStatus();
+      queueSave();
+    }
+
+    form.announce.textContent = fill(S.refDone, { label: label });
+    b.classList.add("rv-ref-done");
+    setTimeout(function () { b.classList.remove("rv-ref-done"); }, 700);
+  }
+
   function minLength() {
     return typeof config.minLength === "number" ? config.minLength : MIN_LENGTH;
   }
 
   function formValues() {
-    return { rec: form.rec.value, coi: form.coi.checked, coiText: form.coiText.value, text: form.text.value };
+    return {
+      rec: form.rec.value,
+      coi: form.coi.checked,
+      coiText: form.coiText.value,
+      text: form.text.value,
+      comments: commentsState.map(function (c) {
+        return { id: c.id, blockId: c.blockId, label: c.label, quote: c.quote, body: c.body };
+      }),
+    };
   }
 
   function setValue(input, v) {
     if (input.value !== v) input.value = v;
   }
+
   function fillForm(d) {
     setValue(form.rec, RECS.indexOf(d.rec) === -1 ? "" : d.rec);
     form.coi.checked = !!d.coi;
     setValue(form.coiText, d.coiText || "");
     setValue(form.text, d.text || "");
+    commentsState = sortCommentsByDocument(normalizeComments(d.comments));
+    lastRemoved = null;
     updateCoi();
-    updateCount();
-    if (!form.previewPanel.hidden) renderPreview();
+    renderCards();
+    if (isWrite()) updateWriteBlockMarkers();
+    if (panelTab === "preview") renderPreview();
   }
 
   function updateCoi() {
@@ -846,36 +2165,192 @@
     else form.coiText.removeAttribute("required");
   }
 
-  function updateCount() {
-    var n = form.text.value.trim().length;
-    form.count.textContent = fill(S.count, { n: n });
-    form.count.classList.toggle("rv-count-short", n < minLength());
+  // ---- Compile Structured Review <-> Markdown ---------------------------------
+  function compileReviewMarkdown(d) {
+    var sections = [];
+    var summary = String((d && d.text) || "").trim();
+    if (summary) sections.push(summary);
+
+    var comments = sortCommentsByDocument(nonEmptyComments(d));
+    if (comments.length) {
+      var lines = [COMMENTS_MARKER, "### Inline comments", ""];
+      comments.forEach(function (c) {
+        var meta = JSON.stringify({ blockId: c.blockId, label: c.label })
+          .replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+        var labelEsc = c.label.replace(/([\[\]])/g, "\\$1");
+        var link = "[¶ " + labelEsc + "](" + paperUrl() + "#" + c.blockId + ")";
+        lines.push("<!-- quarto-opr:comment " + meta + " -->");
+        lines.push("> " + link);
+        if (c.quote) {
+          c.quote.split(/\r?\n/).forEach(function (ql) {
+            if (ql.trim()) lines.push("> " + ql.trim());
+          });
+        }
+        lines.push("");
+        lines.push(c.body.trim());
+        lines.push("");
+      });
+      sections.push(lines.join("\n").replace(/\s+$/, ""));
+    }
+    return sections.join("\n\n");
   }
 
-  function showTab(preview) {
-    form.tabWrite.setAttribute("aria-selected", preview ? "false" : "true");
-    form.tabPreview.setAttribute("aria-selected", preview ? "true" : "false");
-    form.tabWrite.tabIndex = preview ? -1 : 0;
-    form.tabPreview.tabIndex = preview ? 0 : -1;
-    form.writePanel.hidden = preview;
-    form.previewPanel.hidden = !preview;
-    if (preview) renderPreview();
+  // ---- Safe Local Markdown Renderer (pure DOM construction) -------------------
+  function safeHref(url) {
+    var u = String(url || "").trim();
+    if (!u) return null;
+    if (/^(https?:\/\/|#|\/)/i.test(u)) return u;
+    return null;
   }
 
-  // GitHub renders (and sanitises) the Markdown exactly as the Discussion will show it.
+  function appendInline(parent, text) {
+    var re = /(`[^`]+`|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+    var last = 0, m;
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var tok = m[0];
+      if (tok[0] === "`") {
+        parent.appendChild(el("code", {}, [tok.slice(1, -1)]));
+      } else if (tok[0] === "[") {
+        var lm = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(tok);
+        var href = lm && safeHref(lm[2]);
+        if (lm && href) {
+          var lbl = lm[1].replace(/\\([\[\]])/g, "$1");
+          parent.appendChild(el("a", { href: href }, [lbl]));
+        } else {
+          parent.appendChild(document.createTextNode(tok));
+        }
+      } else if (tok.slice(0, 2) === "**") {
+        parent.appendChild(el("strong", {}, [tok.slice(2, -2)]));
+      } else if (tok[0] === "*") {
+        parent.appendChild(el("em", {}, [tok.slice(1, -1)]));
+      }
+      last = re.lastIndex;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+
+  function renderLocalMarkdown(box, md, noteText) {
+    box.textContent = "";
+    if (noteText) box.appendChild(el("p", { class: "rv-preview-note" }, [noteText]));
+    var cleaned = String(md || "").replace(/<!--[\s\S]*?-->/g, "").replace(/\r\n/g, "\n");
+    var lines = cleaned.split("\n");
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (!line.trim()) { i++; continue; }
+
+      if (/^```/.test(line.trim())) {
+        var codeLines = [];
+        i++;
+        while (i < lines.length && !/^```/.test(lines[i].trim())) {
+          codeLines.push(lines[i]);
+          i++;
+        }
+        i++;
+        box.appendChild(el("pre", {}, [el("code", {}, [codeLines.join("\n")])]));
+        continue;
+      }
+
+      var hm = /^(#{1,4})\s+(.+)$/.exec(line);
+      if (hm) {
+        var h = document.createElement("h" + hm[1].length);
+        appendInline(h, hm[2].trim());
+        box.appendChild(h);
+        i++;
+        continue;
+      }
+
+      if (/^>\s?/.test(line)) {
+        var bq = document.createElement("blockquote");
+        var qLines = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) {
+          qLines.push(lines[i].replace(/^>\s?/, ""));
+          i++;
+        }
+        qLines.forEach(function (ql) {
+          var p = document.createElement("p");
+          appendInline(p, ql);
+          bq.appendChild(p);
+        });
+        box.appendChild(bq);
+        continue;
+      }
+
+      if (/^[-*+]\s+/.test(line)) {
+        var ul = document.createElement("ul");
+        while (i < lines.length && /^[-*+]\s+/.test(lines[i])) {
+          var li = document.createElement("li");
+          appendInline(li, lines[i].replace(/^[-*+]\s+/, ""));
+          ul.appendChild(li);
+          i++;
+        }
+        box.appendChild(ul);
+        continue;
+      }
+
+      if (/^\d+\.\s+/.test(line)) {
+        var ol = document.createElement("ol");
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+          var oli = document.createElement("li");
+          appendInline(oli, lines[i].replace(/^\d+\.\s+/, ""));
+          ol.appendChild(oli);
+          i++;
+        }
+        box.appendChild(ol);
+        continue;
+      }
+
+      var pLines = [];
+      while (i < lines.length && lines[i].trim() && !/^(```|#{1,4}\s|>\s?|[-*+]\s|\d+\.\s)/.test(lines[i])) {
+        pLines.push(lines[i]);
+        i++;
+      }
+      var p = document.createElement("p");
+      appendInline(p, pLines.join(" "));
+      box.appendChild(p);
+    }
+  }
+
+  // ---- Write Preview ----------------------------------------------------------
   var previewSeq = 0;
   var previewFor = null;
   function renderPreview() {
-    var text = form.text.value;
+    var v = formValues();
+    form.previewMeta.textContent = "";
+    var recLabel = v.rec ? S["rec_" + v.rec] : S.previewNoRec;
+    var coiSummary = v.coi ? (v.coiText.trim() || S.coiLabel) : S.previewNoCoi;
+    form.previewMeta.appendChild(el("div", { class: "rv-preview-meta-row" }, [
+      el("span", { class: "rv-preview-meta-k" }, [S.recommendation]),
+      el("span", { class: "rv-preview-meta-v" + (v.rec ? "" : " rv-muted") }, [recLabel]),
+    ]));
+    form.previewMeta.appendChild(el("div", { class: "rv-preview-meta-row" }, [
+      el("span", { class: "rv-preview-meta-k" }, [S.coiLabel]),
+      el("span", { class: "rv-preview-meta-v" }, [coiSummary]),
+    ]));
+
+    var md = compileReviewMarkdown(v);
     var box = form.preview;
-    var note = function (s) { box.textContent = ""; box.appendChild(el("p", { class: "rv-preview-note" }, [s])); };
-    if (!text.trim()) { previewFor = null; return note(S.previewEmpty); }
-    if (previewFor === text) return;
+    if (!md.trim()) {
+      previewFor = null;
+      box.textContent = "";
+      box.appendChild(el("p", { class: "rv-preview-note" }, [S.previewEmpty]));
+      return;
+    }
+
+    if (!signedIn()) {
+      previewFor = null;
+      renderLocalMarkdown(box, md, S.previewLocalNote);
+      return;
+    }
+
+    if (previewFor === md) return;
     var seq = ++previewSeq;
-    previewFor = text;
-    note(S.previewLoading);
+    previewFor = md;
+    box.textContent = "";
+    box.appendChild(el("p", { class: "rv-preview-note" }, [S.previewLoading]));
     form.previewPanel.setAttribute("aria-busy", "true");
-    github(GH_API + "/markdown", { text: text, mode: "gfm", context: repoName() })
+    github(GH_API + "/markdown", { text: md, mode: "gfm", context: repoName() })
       .then(function (r) {
         if (!r.ok) throw { status: r.status };
         return r.text();
@@ -888,28 +2363,27 @@
         if (seq !== previewSeq) return;
         previewFor = null;
         if (e && e.signin) return lostAuth();
-        note(S.previewFailed);
+        renderLocalMarkdown(box, md, S.previewFailed);
       })
       .then(function () {
         if (seq === previewSeq) form.previewPanel.removeAttribute("aria-busy");
       });
   }
 
-  // With a posted review, this goes back to what was posted; otherwise it clears the form.
+  // ---- Discard, Validation & Busy State ---------------------------------------
   function discardDraft() {
     var d = readDraft();
     var disc = myDiscussion(d);
-    var revert = disc && d.posted;
+    var revert = signedIn() && disc && d.posted;
     if (!window.confirm(revert ? fill(S.discardChangesConfirm, { n: disc.number }) : S.discardConfirm)) return;
     clearTimeout(saveTimer);
-    var values = revert ? d.posted : {};
+    var values = revert ? d.posted : { rec: "", coi: false, coiText: "", text: "", comments: [] };
     writeDraft(values, revert ? { discussion: disc, posted: d.posted } : { discussion: null, posted: null });
     [form.rec, form.coiText, form.text].forEach(clearFieldError);
     form.error.hidden = true;
     fillForm(values);
-    showTab(false);
+    showView("comments");
     updateStatus();
-    form.rec.focus();
   }
 
   function fieldError(input) {
@@ -917,6 +2391,7 @@
   }
   function setFieldError(input, msg) {
     var p = fieldError(input);
+    if (!p) return;
     p.textContent = msg;
     p.hidden = false;
     input.setAttribute("aria-invalid", "true");
@@ -934,16 +2409,26 @@
     else input.removeAttribute("aria-describedby");
   }
 
-  // Marks every problem and focuses the first.
   function validate(d) {
     var bad = [];
-    if (RECS.indexOf(d.rec) === -1) { setFieldError(form.rec, S.errRec); bad.push(form.rec); }
-    if (d.coi && !d.coiText.trim()) { setFieldError(form.coiText, S.errCoi); bad.push(form.coiText); }
-    var n = d.text.trim().length;
-    if (n < minLength()) { setFieldError(form.text, fill(S.errShort, { min: minLength(), n: n })); bad.push(form.text); }
+    if (RECS.indexOf(d.rec) === -1) { setFieldError(form.rec, S.errRec); bad.push({ field: form.rec, tab: "summary" }); }
+    if (d.coi && !d.coiText.trim()) { setFieldError(form.coiText, S.errCoi); bad.push({ field: form.coiText, tab: "summary" }); }
+    var n = reviewCharCount(d);
+    if (n < minLength()) {
+      var msg = fill(S.errShort, { min: minLength(), n: n });
+      form.error.textContent = msg;
+      form.error.hidden = false;
+      if (!commentsState.length) {
+        setFieldError(form.text, msg);
+        bad.push({ field: form.text, tab: "summary" });
+      } else {
+        var firstTa = form.cards.querySelector("textarea.rv-card-input");
+        bad.push({ field: firstTa || form.text, tab: firstTa ? "comments" : "summary" });
+      }
+    }
     if (bad.length) {
-      if (bad[0] === form.text) showTab(false);
-      bad[0].focus();
+      showView(bad[0].tab);
+      if (bad[0].field) bad[0].field.focus();
     }
     return !bad.length;
   }
@@ -963,52 +2448,50 @@
     }
   }
 
-  // ---- Paragraph references -----------------------------------------------------
-  // In review mode every referenceable block can be clicked (or Enter/Space)
-  // to quote it, with a link to its anchor, at the review's cursor.
-  var BLOCKS = ".rv-block[id][data-rv-label]";
-
-  function attachBlocks() {
-    document.querySelectorAll(BLOCKS).forEach(function (b) {
-      if (b.closest(".rv-panel, .rv-banner")) return;
-      b.classList.add("rv-ref");
-      b.setAttribute("tabindex", "0");
-      b.setAttribute("title", fill(S.refTitle, { label: b.getAttribute("data-rv-label") }));
-      b.setAttribute("aria-describedby", "rv-ref-help");
-    });
-  }
-  function detachBlocks() {
-    document.querySelectorAll(".rv-ref").forEach(function (b) {
-      b.classList.remove("rv-ref", "rv-ref-done");
-      b.removeAttribute("tabindex");
-      b.removeAttribute("title");
-      b.removeAttribute("aria-describedby");
-    });
-  }
+  // ---- Paper Click / Keyboard / Hover Handlers (Write + View Modes) -----------
   function refTarget(ev) {
-    if (!isOn() || panelView !== "form" || submitting) return null;
+    if ((!isWrite() && !isView()) || submitting) return null;
     var b = ev.target.closest && ev.target.closest(".rv-ref");
     if (!b) return null;
     if (ev.target.closest("a, button, input, textarea, select, label, summary")) return null;
     return b;
   }
+
   document.addEventListener("click", function (ev) {
     var b = refTarget(ev);
     if (!b) return;
     if (window.getSelection && String(window.getSelection()).length) return;
-    insertRef(b);
+    if (isWrite()) openOrCreateComment(b);
+    else if (isView()) focusPassageThread(b.id);
   });
+
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter" && ev.key !== " ") return;
     var b = refTarget(ev);
     if (!b || ev.target !== b) return;
     ev.preventDefault();
-    insertRef(b);
+    if (isWrite()) openOrCreateComment(b);
+    else if (isView()) focusPassageThread(b.id);
+  });
+
+  var hoveredCard = null;
+  document.addEventListener("mouseover", function (ev) {
+    if (!isSidebarOpen()) return;
+    var b = ev.target.closest && ev.target.closest(".rv-ref");
+    var next = null;
+    if (b) {
+      if (isWrite() && form) next = form.cards.querySelector('.rv-card[data-rv-block-id="' + b.id + '"]');
+      else if (isView() && viewUI) next = viewUI.body.querySelector('[data-rv-block-id="' + b.id + '"]');
+    }
+    if (next === hoveredCard) return;
+    if (hoveredCard) hoveredCard.classList.remove("rv-card-hover");
+    hoveredCard = next;
+    if (hoveredCard) hoveredCard.classList.add("rv-card-hover");
   });
 
   function blockText(b) {
     var c = b.cloneNode(true);
-    c.querySelectorAll("script, style, button, .anchorjs-link, .rv-badge, .visually-hidden, .sr-only").forEach(function (x) { x.remove(); });
+    c.querySelectorAll("script, style, button, .anchorjs-link, .rv-badge, .rv-block-pin, .visually-hidden, .sr-only").forEach(function (x) { x.remove(); });
     var s = c.textContent.replace(/\s+/g, " ").trim();
     if (s.length <= QUOTE_LENGTH) return s;
     var cut = s.slice(0, QUOTE_LENGTH);
@@ -1016,42 +2499,56 @@
     return (space > QUOTE_LENGTH / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, "") + "…";
   }
 
-  function insertRef(b) {
-    var label = b.getAttribute("data-rv-label");
-    var link = "[¶ " + label.replace(/([\[\]])/g, "\\$1") + "](" + paperUrl() + "#" + b.id + ")";
-    var text = blockText(b);
-    var quote = "> " + link + (text ? "\n> " + text : "");
-    var ta = form.text;
-    var start = ta.selectionStart, end = ta.selectionEnd;
-    var before = ta.value.slice(0, start);
-    var after = ta.value.slice(end).replace(/^\n+/, "");
-    var lead = !before || /\n\n$/.test(before) ? "" : /\n$/.test(before) ? "\n" : "\n\n";
-    var insert = lead + quote + "\n\n";
-    ta.value = before + insert + after;
-    showTab(false);
-    ta.focus({ preventScroll: true });
-    var at = before.length + insert.length;
-    ta.setSelectionRange(at, at);
-    clearFieldError(ta);
-    updateCount();
-    updateStatus();
-    queueSave();
-    form.announce.textContent = fill(S.refDone, { label: label });
-    b.classList.add("rv-ref-done");
-    setTimeout(function () { b.classList.remove("rv-ref-done"); }, 700);
-  }
-
-  // ---- Existing review -----------------------------------------------------------
+  // ---- Existing Review Parsing & Adoption -------------------------------------
   var QUERY_SEARCH = "query($q:String!){search(type:DISCUSSION,query:$q,first:20){nodes{... on Discussion{id number url body author{login} category{name slug}}}}}";
 
   function parseBody(body) {
     body = String(body || "").replace(/\r\n/g, "\n");
     var meta = null;
-    var m = /<!--\s*quarto-opr\s+(\{[\s\S]*?\})\s*-->/.exec(body);
+    var m = /<!--\s*quarto-(?:opr|reviewer)\s+(\{[\s\S]*?\})\s*-->/.exec(body);
     if (m) { try { meta = JSON.parse(m[1]); } catch (e) { meta = null; } }
-    var i = body.indexOf(REVIEW_MARKER);
-    var text = i === -1 ? "" : body.slice(i + REVIEW_MARKER.length).replace(/^\s*\n/, "").replace(/\s+$/, "");
-    return { meta: meta, text: text };
+    var markerRe = /<!--\s*quarto-(?:opr|reviewer):review\s*-->/;
+    var rm = markerRe.exec(body);
+    var raw = rm ? body.slice(rm.index + rm[0].length).replace(/^\s*\n/, "").replace(/\s+$/, "") : "";
+
+    var cmHeader = /<!--\s*quarto-(?:opr|reviewer):comments\s*-->/.exec(raw);
+    if (!cmHeader) return { meta: meta, text: raw, comments: [] };
+
+    var summaryText = raw.slice(0, cmHeader.index).replace(/\s+$/, "");
+    var rest = raw.slice(cmHeader.index + cmHeader[0].length);
+    var re = /<!--\s*quarto-(?:opr|reviewer):comment\s+(\{[\s\S]*?\})\s*-->/g;
+    var matches = [], cm;
+    while ((cm = re.exec(rest)) !== null) {
+      matches.push({ json: cm[1], start: cm.index, end: re.lastIndex });
+    }
+    var comments = [];
+    for (var k = 0; k < matches.length; k++) {
+      var info = null;
+      try { info = JSON.parse(matches[k].json); } catch (e) { info = null; }
+      if (!info || !info.blockId) continue;
+      var chunk = rest.slice(matches[k].end, k + 1 < matches.length ? matches[k + 1].start : rest.length);
+      var chunkLines = chunk.replace(/^\s*\n/, "").split("\n");
+      var qLines = [];
+      var lineIdx = 0;
+      while (lineIdx < chunkLines.length && /^>\s?/.test(chunkLines[lineIdx])) {
+        qLines.push(chunkLines[lineIdx].replace(/^>\s?/, ""));
+        lineIdx++;
+      }
+      var quote = qLines.slice(1).join(" ").trim();
+      if (!quote) {
+        var domBlock = document.getElementById(info.blockId);
+        if (domBlock) quote = blockText(domBlock);
+      }
+      var commentBody = chunkLines.slice(lineIdx).join("\n").trim();
+      comments.push({
+        id: newCommentId(),
+        blockId: String(info.blockId),
+        label: String(info.label || info.blockId),
+        quote: quote,
+        body: commentBody,
+      });
+    }
+    return { meta: meta, text: summaryText, comments: comments };
   }
 
   function isThisPaper(meta) {
@@ -1059,7 +2556,6 @@
     return paper().file ? meta.file === paper().file : meta.url === paperUrl();
   }
 
-  // One review per reviewer: if they have posted one for this paper, edit that.
   function findExisting() {
     var login = myLogin();
     if (!login || searchedFor === login || searching) return;
@@ -1091,24 +2587,26 @@
       });
   }
 
-  // Load a posted review. A local draft that differs from it wins, as unsaved changes.
   function adopt(n) {
     var parsed = parseBody(n.body);
     var meta = parsed.meta || {};
     var posted = {
       rec: RECS.indexOf(meta.recommendation) === -1 ? "" : meta.recommendation,
-      coi: !!meta.coi, coiText: meta.coiText || "", text: parsed.text,
+      coi: !!meta.coi,
+      coiText: meta.coiText || "",
+      text: parsed.text,
+      comments: parsed.comments || [],
     };
     var disc = { id: n.id, number: n.number, url: n.url, login: n.author.login };
     var d = readDraft();
     var mine = myDiscussion(d);
-    var local = mine && mine.id !== n.id ? {} : d;
+    var local = mine && mine.id !== n.id ? { comments: [] } : d;
     var values = valuesEmpty(local) ? posted : local;
     writeDraft(values, { discussion: disc, posted: posted });
     if (form && !submitting) fillForm(values);
   }
 
-  // ---- Submit ----------------------------------------------------------------------
+  // ---- Submit -----------------------------------------------------------------
   var QUERY_REPO = "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id hasDiscussionsEnabled discussionCategories(first:50){nodes{id name slug}}}}";
   var CREATE = "mutation($input:CreateDiscussionInput!){createDiscussion(input:$input){discussion{id number url}}}";
   var UPDATE = "mutation($input:UpdateDiscussionInput!){updateDiscussion(input:$input){discussion{id number url}}}";
@@ -1131,10 +2629,19 @@
     var done = disc ? updateReview(disc, d.posted, values, login) : createReview(values, login);
     done
       .then(function (posted) {
-        var meta = { discussion: { id: posted.id, number: posted.number, url: posted.url, login: login }, posted: values };
-        writeDraft(values, meta);
+        var cleanedValues = {
+          rec: values.rec,
+          coi: values.coi,
+          coiText: values.coiText,
+          text: values.text,
+          comments: nonEmptyComments(values),
+        };
+        var meta = { discussion: { id: posted.id, number: posted.number, url: posted.url, login: login }, posted: cleanedValues };
+        writeDraft(cleanedValues, meta);
+        commentsState = sortCommentsByDocument(cleanedValues.comments);
+        renderCards();
         setBusy(false);
-        addMyReview(posted);
+        addMyReview(posted, cleanedValues);
         showResult(posted, !!disc);
       })
       .catch(function (e) {
@@ -1142,7 +2649,6 @@
         if (e && e.signin) return lostAuth();
         var msg = friendly(e);
         if (disc && e && (e.errors || []).some(function (x) { return x.type === "NOT_FOUND"; })) {
-          // Deleted on GitHub: forget it, so the next submit posts a new one.
           writeDraft(values, { discussion: null, posted: null });
           msg = fill(S.errGone, { n: disc.number });
           updateStatus();
@@ -1173,7 +2679,6 @@
       });
   }
 
-  // The top post is replaced (GitHub keeps its edit history) and a comment notes the change.
   function updateReview(disc, posted, values, login) {
     return gql(UPDATE, { input: { discussionId: disc.id, title: discussionTitle(login), body: discussionBody(values) } })
       .then(function (res) {
@@ -1194,7 +2699,7 @@
     if (p.commit) version.push("`" + String(p.commit).slice(0, 7) + "`");
     var s = "**Review updated**" + (version.length ? " to version " + version.join(" · ") : "");
     if (before && before.rec && before.rec !== after.rec) {
-      s += " — recommendation: " + REC_BODY[before.rec] + " → " + REC_BODY[after.rec];
+      s += " (recommendation: " + REC_BODY[before.rec] + " -> " + REC_BODY[after.rec] + ")";
     }
     return s + ".";
   }
@@ -1222,7 +2727,6 @@
     return "Review by @" + login + ": " + paperTitle() + version;
   }
 
-  // A Markdown table cell: no pipes or line breaks may escape it.
   function cell(s) { return String(s).replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>"); }
 
   function discussionBody(d) {
@@ -1234,7 +2738,6 @@
       version: p.version ? String(p.version) : null, commit: p.commit || null,
       recommendation: d.rec, coi: !!d.coi, coiText: coiText,
     };
-    // `<` and `>` only occur inside JSON strings, so escaping them keeps `-->` out of the comment.
     var json = JSON.stringify(meta).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
     var version = [];
     if (p.version) version.push(String(p.version));
@@ -1255,12 +2758,11 @@
       "",
       REVIEW_MARKER,
       "",
-      d.text.trim()
+      compileReviewMarkdown(d)
     );
     return lines.join("\n") + "\n";
   }
 
-  // A thank-you with the Discussion, above the form; "Done" puts it away.
   function showResult(disc, updated) {
     var a = getAuth();
     var parts = String(updated ? S.updatedBody : S.submittedBody).split("{discussion}");
@@ -1269,7 +2771,7 @@
     var view = el("a", { class: "rv-tray-submit", href: disc.url, target: "_blank", rel: "noopener" }, [icon(ICON_GITHUB), el("span", {}, [S.viewOnGitHub])]);
     resultBox = el("div", { class: "rv-result", role: "status" }, [
       el("div", { class: "rv-tray-head" }, [
-        avatar("rv-tray-me", 36),
+        avatar("rv-tray-me", 32),
         el("div", { class: "rv-tray-who" }, [
           el("strong", {}, [a && a.login ? fill(S.submittedThanks, { login: "@" + a.login }) : S.submitted]),
           el("span", {}, body),
@@ -1280,7 +2782,7 @@
         el("button", { type: "button", class: "rv-tray-quiet", onclick: function () {
           resultBox = null;
           showResultBox();
-          form.text.focus({ preventScroll: true });
+          focusPanel();
         } }, [S.done]),
       ]),
     ]);
@@ -1288,36 +2790,15 @@
     form.body.scrollTop = 0;
     view.focus({ preventScroll: true });
   }
+
   function showResultBox() {
     if (!form) return;
     form.result.textContent = "";
     if (resultBox) form.result.appendChild(resultBox);
   }
 
-  // ---- Mode ----------------------------------------------------------------------
-  // fromClick: the reader chose "Write a review" just now, so a signed-out
-  // reader goes straight to GitHub and comes back here in reviewer mode.
-  function start(fromClick, focus) {
-    document.body.classList.add("rv-review-on");
-    updateToggleText();
-    if (!signedIn() && fromClick && canSignIn()) return signIn();
-    attachBlocks();
-    updateBanner();
-    renderPanel();
-    if (fromClick || focus) focusPanel();
-  }
-
-  function stop() {
-    flushDraft();
-    document.body.classList.remove("rv-review-on");
-    detachBlocks();
-    if (panel) panel.hidden = true;
-    updateToggleText();
-    updateBanner();
-  }
-
+  // ---- Init -------------------------------------------------------------------
   function init() {
-    // The script loads in <head>; the config is read once the page is parsed.
     var node = document.getElementById("opr-config");
     if (!node) return;
     try {
@@ -1331,13 +2812,16 @@
     for (var k in STRINGS) S[k] = STRINGS[k];
     for (k in config.strings || {}) S[k] = config.strings[k];
     var signingIn = completeSignIn();
-    fetchReviews();
-    if (config.open === false) return; // closed: the banner has no call to action
     toggleLinks();
+    ensureEdgeToggle();
+    fetchReviews();
     signingIn.then(function (fresh) {
-      if (reviewRequested()) start(false, fresh || !!signInError);
+      if (fresh) maybeHydrateBodiesFromGitHub();
+      var startMode = initialMode(fresh || !!signInError);
+      if (startMode !== "hidden") setMode(startMode, fresh || !!signInError);
     });
   }
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
