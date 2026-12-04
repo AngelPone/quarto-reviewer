@@ -102,14 +102,17 @@ local function config(meta)
     for k, v in pairs(r.strings) do strings[k] = str(v) end
   end
   local open = bool(r.open, true)
+  local custom_signin = text(r.signin)
   return {
     repo = repo,
     -- Only needed to take reviews, so a closed paper does no lookup.
     repoId = open and repo_id(r, repo) or nil,
     category = text(r.category) or DEFAULT_CATEGORY,
     service = (text(r.service) or DEFAULT_SERVICE):gsub("/+$", ""),
-    signin = (text(r.signin) or DEFAULT_SIGNIN):gsub("/+$", ""),
-    clientId = text(r["client-id"]) or DEFAULT_CLIENT_ID,
+    signin = (custom_signin or DEFAULT_SIGNIN):gsub("/+$", ""),
+    -- Only fall back to DEFAULT_CLIENT_ID when using DEFAULT_SIGNIN; a custom
+    -- `signin:` without `client-id:` uses `<signin>/login` which injects its own.
+    clientId = text(r["client-id"]) or (not custom_signin and DEFAULT_CLIENT_ID or nil),
     open = open,
     guide = text(r.guide),
     strings = next(strings) and strings or nil,

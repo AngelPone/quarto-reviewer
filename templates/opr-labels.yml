@@ -1,11 +1,11 @@
-# Labels each new review discussion with its recommendation.
+# Labels each new or updated review discussion with its recommendation.
 # Copy to .github/workflows/ in the paper's repository. Reviewers cannot label
 # discussions themselves (that needs triage access), so this Action does it.
 name: Label reviews
 
 on:
   discussion:
-    types: [created]
+    types: [created, edited]
 
 permissions:
   discussions: write
@@ -19,22 +19,37 @@ jobs:
         with:
           script: |
             const d = context.payload.discussion;
-            const m = /<!-- quarto-opr (\{.*?\}) -->/.exec(d.body || '');
+            const m = /^\s*<!--\s*quarto-(?:opr|reviewer)\s+(\{[\s\S]*?\})\s*-->/.exec(d.body || '');
             if (!m) return core.info('not a quarto-opr review');
             const meta = JSON.parse(m[1]);
             const names = { accept: 'Accept', minor: 'Minor revision', major: 'Major revision', reject: 'Reject' };
             const colours = { accept: '15803d', minor: '0d9488', major: 'b45309', reject: 'b91c1c' };
             if (!names[meta.recommendation]) return core.info('no recommendation');
-            const name = `review: ${names[meta.recommendation]}`;
+            const targetName = `review: ${names[meta.recommendation]}`;
+            const managed = new Set(Object.values(names).map((n) => `review: ${n}`));
             const { owner, repo } = context.repo;
             try {
-              await github.rest.issues.createLabel({ owner, repo, name, color: colours[meta.recommendation] });
+              await github.rest.issues.createLabel({ owner, repo, name: targetName, color: colours[meta.recommendation] });
             } catch (e) {
               if (e.status !== 422) throw e; // 422: already exists
             }
             const q = await github.graphql(
-              `query($owner:String!,$repo:String!,$name:String!){repository(owner:$owner,name:$repo){label(name:$name){id}}}`,
-              { owner, repo, name });
-            await github.graphql(
-              `mutation($id:ID!,$labels:[ID!]!){addLabelsToLabelable(input:{labelableId:$id,labelIds:$labels}){clientMutationId}}`,
-              { id: d.node_id, labels: [q.repository.label.id] });
+              `query($owner:String!,$repo:String!,$name:String!,$id:ID!){
+                repository(owner:$owner,name:$repo){label(name:$name){id}}
+                node(id:$id){... on Discussion{labels(first:20){nodes{id name}}}}
+              }`,
+              { owner, repo, name: targetName, id: d.node_id });
+            const targetId = q.repository?.label?.id;
+            if (!targetId) throw new Error(`label not found: ${targetName}`);
+            const current = q.node?.labels?.nodes || [];
+            const toRemove = current.filter((l) => managed.has(l.name) && l.name !== targetName).map((l) => l.id);
+            if (toRemove.length) {
+              await github.graphql(
+                `mutation($id:ID!,$labels:[ID!]!){removeLabelsFromLabelable(input:{labelableId:$id,labelIds:$labels}){clientMutationId}}`,
+                { id: d.node_id, labels: toRemove });
+            }
+            if (!current.some((l) => l.id === targetId)) {
+              await github.graphql(
+                `mutation($id:ID!,$labels:[ID!]!){addLabelsToLabelable(input:{labelableId:$id,labelIds:$labels}){clientMutationId}}`,
+                { id: d.node_id, labels: [targetId] });
+            }

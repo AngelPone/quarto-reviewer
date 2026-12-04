@@ -3,10 +3,16 @@ main = "src/index.ts"
 compatibility_date = "2025-09-01"
 
 [vars]
-# Comma-separated extra origins allowed to sign in (localhost is always allowed;
-# repos can add their own in .github/quarto-opr.yml).
+# Comma-separated extra origins allowed to sign in / post anonymous reviews
+# (localhost is always allowed; repos can add their own in .github/peer-review.json).
 ALLOWED_ORIGINS = ""
+# Expected `iss` claim in `anon_pass` JWTs (must match the sign-in issuer):
+ANON_ISSUER = "quarto-opr-signin"
 
 # Secrets are set with `wrangler secret put`, not here:
 #   GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, STATE_KEY,
-#   GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8 PEM: openssl pkcs8 -topk8 -nocrypt -in app.pem)
+#   GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8 PEM: openssl pkcs8 -topk8 -nocrypt -in app.pem),
+#   ANON_KEY (32-byte random secret for service-layer per-paper non-decryptable anonId),
+#   ANON_ISSUER_PUBLIC_KEY (Ed25519 SPKI PEM or JSON map {"v1": "<pem>"} from trusted signin)
+#
+
