@@ -46,6 +46,16 @@
     viewContinueCta: "Continue your draft",
     viewPassageTitle: "View {n} review comment on “{label}”||View {n} review comments on “{label}”",
     viewPassageHelp: "Press Enter to open the review comments for this passage in the sidebar.",
+    scopeInView: "This section",
+    scopeAll: "All",
+    scopeShowing: "{section} · {visible} of {total}",
+    scopeShowingAll: "All sections · {total}",
+    cueAbove: "↑ {n} in earlier sections",
+    cueBelow: "↓ {n} in later sections",
+    inViewEmptyTitle: "No comments in “{section}”",
+    inViewEmptyBody: "Scroll to another section or switch to All to see every comment.",
+    inViewShowAll: "Show all comments",
+    sectionFallback: "Document",
     tabComments: "Comments",
     tabSummary: "Summary",
     tabPreview: "Preview",
@@ -103,9 +113,7 @@
     discardChanges: "Discard changes",
     discardChangesConfirm: "Discard your unsaved changes and go back to review #{n}?",
     submitted: "Review posted",
-    submittedThanks: "Thanks {login}",
-    submittedBody: "Your review is {discussion} on GitHub.",
-    updatedBody: "Your review {discussion} is updated.",
+    editReview: "Edit",
     viewOnGitHub: "View on GitHub",
     done: "Done",
     signIn: "Sign in with GitHub",
@@ -201,6 +209,8 @@
   var ICON_COMMENT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
   var ICON_DOC = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="m9 15 2 2 4-4"/></svg>';
   var ICON_EXTERNAL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+  var ICON_SUBMITTED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path class="rv-submitted-seal" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path class="rv-submitted-check" d="m8.8 12.2 2.2 2.2 4.4-4.6"/></svg>';
+  var ICON_EDIT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
 
   function icon(svg) {
     var s = document.createElement("span");
@@ -264,6 +274,7 @@
 
     document.body.classList.toggle("rv-sidebar-open", isSidebarOpen());
     document.body.classList.toggle("rv-review-on", isWrite());
+    document.body.classList.toggle("rv-write-locked", isWrite() && reviewLocked);
     document.body.classList.toggle("rv-view-on", isView());
 
     detachBlocks();
@@ -412,6 +423,7 @@
   var reviews = null;
   var reviewsLoading = false;
   var bodiesFetchedFromGh = false;
+  var reviewsFromGitHub = false;
 
   // Extracts `[¶ Label](...#rv-id)` blockquotes from legacy single-editor reviews for View mode.
   function parseLegacyViewComments(raw) {
@@ -509,7 +521,10 @@
       setReviewsData(config.reviews, config.reviews.length);
       return;
     }
-    if (!config.service || !window.fetch) return;
+    if (!config.service || !window.fetch) {
+      maybeHydrateBodiesFromGitHub();
+      return;
+    }
     reviewsLoading = true;
     if (isView()) renderViewPanel();
     var q = "?repo=" + encodeURIComponent(repoName()) + "&file=" + encodeURIComponent(paper().file || "")
@@ -518,26 +533,34 @@
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
         reviewsLoading = false;
-        setReviewsData(j.reviewers || [], Number(j.count) || 0);
+        if (!reviewsFromGitHub) {
+          setReviewsData(j.reviewers || [], Number(j.count) || 0);
+        }
         maybeHydrateBodiesFromGitHub();
       })
       .catch(function (e) {
         reviewsLoading = false;
-        if (isView()) renderViewPanel();
         if (window.console) console.info("quarto-opr: no review index", e);
+        if (!maybeHydrateBodiesFromGitHub() && isView()) renderViewPanel();
       });
   }
 
-  // If the deployed worker hasn't been updated to include `body` yet and the user
-  // is signed in, hydrate full review bodies directly via GitHub GraphQL.
+  // When signed in, fetch all paper reviews directly from GitHub Discussions if the
+  // worker index failed, returned 0 reviews (stale cache / unconfigured worker), or
+  // omitted full review bodies.
   var QUERY_ALL_DISCUSSIONS = "query($o:String!,$n:String!){repository(owner:$o,name:$n){discussionCategories(first:50){nodes{id name slug}}}}";
   var QUERY_CAT_DISCUSSIONS = "query($o:String!,$n:String!,$c:ID!){repository(owner:$o,name:$n){discussions(first:100,categoryId:$c,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number url createdAt updatedAt body comments{totalCount} author{login avatarUrl}}}}}";
 
   function maybeHydrateBodiesFromGitHub() {
-    if (bodiesFetchedFromGh || !signedIn() || !reviews || !reviews.reviewers.length) return;
-    var needsBody = reviews.reviewers.some(function (r) { return !r.hasBody; });
-    if (!needsBody) return;
+    if (bodiesFetchedFromGh || !signedIn()) return false;
+    var empty = !reviews || !reviews.reviewers.length;
+    var needsBody = !empty && reviews.reviewers.some(function (r) { return !r.hasBody; });
+    if (!empty && !needsBody) return false;
     bodiesFetchedFromGh = true;
+    if (empty) {
+      reviewsLoading = true;
+      if (isView()) renderViewPanel();
+    }
     var parts = repoName().split("/");
     var want = category().toLowerCase();
     gql(QUERY_ALL_DISCUSSIONS, { o: parts[0], n: parts[1] })
@@ -548,7 +571,11 @@
         return gql(QUERY_CAT_DISCUSSIONS, { o: parts[0], n: parts[1], c: cat.id });
       })
       .then(function (res) {
-        if (!res || !res.repository || !res.repository.discussions) return;
+        reviewsLoading = false;
+        if (!res || !res.repository || !res.repository.discussions) {
+          if (isView()) renderViewPanel();
+          return;
+        }
         var seen = {};
         var hydrated = [];
         (res.repository.discussions.nodes || []).forEach(function (n) {
@@ -572,9 +599,19 @@
             body: n.body || "",
           });
         });
-        if (hydrated.length) setReviewsData(hydrated, hydrated.length);
+        if (hydrated.length) {
+          reviewsFromGitHub = true;
+          setReviewsData(hydrated, hydrated.length);
+        } else if (isView()) {
+          renderViewPanel();
+        }
       })
-      .catch(function () { /* keep summary cards from worker */ });
+      .catch(function (e) {
+        reviewsLoading = false;
+        if (e && e.signin) return lostAuth();
+        if (isView()) renderViewPanel();
+      });
+    return true;
   }
 
   function addMyReview(disc, values) {
@@ -602,6 +639,11 @@
     else list.unshift(entry);
     reviews = { count: list.length, reviewers: list };
     showReviews();
+    if (isView()) {
+      detachBlocks();
+      attachViewBlocks();
+      renderViewPanel();
+    }
     updateModeCounts();
     updateEdgeToggle();
   }
@@ -795,11 +837,13 @@
 
   function signOut() {
     save(authKey(), null);
+    reviewLocked = false;
     setMode("hidden");
   }
 
   function lostAuth() {
     save(authKey(), null);
+    reviewLocked = false;
     authLost = true;
     updateBanner();
     if (isSidebarOpen()) renderPanel();
@@ -1089,16 +1133,257 @@
   var panelChrome = null;
   var viewUI = null;
   var viewSubTab = "all"; // "all" | "passages"
+  var viewSubTabChosen = false;
   var viewFilter = null;  // null (all reviewers) | login
+  var sectionOnly = true;
+  var pinnedSectionKey = null;
+  var pinnedSectionTimer = null;
+  var sectionRaf = 0;
   var form = null;
   var panelTab = "comments"; // "comments" | "summary" | "preview"
   var writeLoginRendered = null;
   var commentsState = [];
   var lastRemoved = null;
-  var resultBox = null;
+  var reviewLocked = false;
   var submitting = false;
   var searching = false;
   var searchedFor = null;
+
+  // ---- Current-Section Sync (show reviews belonging to the current section) ---
+  function documentSections() {
+    var out = [];
+    var seen = {};
+    var topBlocks = [];
+    document.querySelectorAll(BLOCKS).forEach(function (b) {
+      if (b.closest(".rv-panel, .rv-banner")) return;
+      var sec = b.closest("section[id]");
+      if (!sec) {
+        topBlocks.push(b);
+        return;
+      }
+      if (seen[sec.id]) return;
+      seen[sec.id] = true;
+      var heading = sec.querySelector(":scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6");
+      var title = heading ? blockText(heading) : sec.id;
+      out.push({ key: sec.id, title: title, el: sec });
+    });
+    if (topBlocks.length) {
+      out.unshift({ key: "__top__", title: S.sectionFallback, el: topBlocks[0] });
+    }
+    return out;
+  }
+
+  function sectionKeyForBlock(blockId) {
+    var node = document.getElementById(blockId);
+    if (!node) return null;
+    var sec = node.closest("section[id]");
+    return sec ? sec.id : "__top__";
+  }
+
+  function pinSectionForBlock(blockId) {
+    var key = sectionKeyForBlock(blockId);
+    if (!key) return;
+    pinnedSectionKey = key;
+    clearTimeout(pinnedSectionTimer);
+    // Keep pinned across programmatic smooth-scroll until manual scroll clears it.
+    pinnedSectionTimer = setTimeout(function () { pinnedSectionTimer = null; }, 900);
+  }
+
+  function getActiveSection() {
+    var sections = documentSections();
+    if (!sections.length) return { key: "__top__", title: S.sectionFallback, index: 0, order: {} };
+    var order = {};
+    sections.forEach(function (s, idx) { order[s.key] = idx; });
+
+    if (pinnedSectionKey && pinnedSectionKey in order) {
+      var pi = order[pinnedSectionKey];
+      return { key: sections[pi].key, title: sections[pi].title, index: pi, order: order };
+    }
+
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var visibleH = (isSheet() && isSidebarOpen() && panel && !panel.hidden)
+      ? Math.max(120, vh - panel.offsetHeight)
+      : vh;
+    var scrollY = window.scrollY || window.pageYOffset || 0;
+    var docH = document.documentElement.scrollHeight || 0;
+
+    // At the top of the document, select the first section; at the bottom, the last.
+    if (scrollY <= 10) {
+      return { key: sections[0].key, title: sections[0].title, index: 0, order: order };
+    }
+    if (scrollY + vh >= docH - 10) {
+      var last = sections.length - 1;
+      return { key: sections[last].key, title: sections[last].title, index: last, order: order };
+    }
+
+    var focalY = Math.min(200, Math.round(visibleH * 0.3));
+    var chosen = 0;
+    for (var i = 0; i < sections.length; i++) {
+      var r = sections[i].el.getBoundingClientRect();
+      if (r.top <= focalY) chosen = i;
+      else break;
+    }
+    return { key: sections[chosen].key, title: sections[chosen].title, index: chosen, order: order };
+  }
+
+  function setSectionOnly(on) {
+    sectionOnly = !!on;
+    syncSectionVisibility();
+  }
+
+  function buildScopeBar() {
+    var countEl = el("span", { class: "rv-scope-count" });
+    var btnSection = el("button", {
+      type: "button",
+      class: "rv-scope-btn",
+      "aria-pressed": "true",
+      onclick: function () { setSectionOnly(true); },
+    }, [S.scopeInView]);
+    var btnAll = el("button", {
+      type: "button",
+      class: "rv-scope-btn",
+      "aria-pressed": "false",
+      onclick: function () { setSectionOnly(false); },
+    }, [S.scopeAll]);
+    var bar = el("div", { class: "rv-scope-bar", hidden: "" }, [
+      countEl,
+      el("div", { class: "rv-scope-toggle", role: "group", "aria-label": S.scopeInView }, [btnSection, btnAll]),
+    ]);
+    bar.countEl = countEl;
+    bar.btnSection = btnSection;
+    bar.btnAll = btnAll;
+    return bar;
+  }
+
+  function buildJumpCue(dir) {
+    var btn = el("button", {
+      type: "button",
+      class: "rv-jump-cue rv-jump-cue-" + dir,
+      hidden: "",
+      onclick: function () {
+        if (!btn.dataset.blockId) return;
+        pinSectionForBlock(btn.dataset.blockId);
+        jumpToBlock(btn.dataset.blockId);
+        syncSectionVisibility();
+      },
+    });
+    return btn;
+  }
+
+  function buildInViewEmpty() {
+    var titleEl = el("p", { class: "rv-empty-title" }, [fill(S.inViewEmptyTitle, { section: S.sectionFallback })]);
+    var box = el("div", { class: "rv-empty rv-empty-inview", hidden: "" }, [
+      titleEl,
+      el("p", { class: "rv-empty-body" }, [S.inViewEmptyBody]),
+      el("button", {
+        type: "button",
+        class: "rv-empty-link",
+        onclick: function () { setSectionOnly(false); },
+      }, [S.inViewShowAll]),
+    ]);
+    box.titleEl = titleEl;
+    return box;
+  }
+
+  function applySectionFilter(cards, activeSec, scopeBar, aboveBtn, belowBtn, emptyInSec) {
+    var total = cards.length;
+    if (!total) {
+      if (scopeBar) scopeBar.hidden = true;
+      if (aboveBtn) aboveBtn.hidden = true;
+      if (belowBtn) belowBtn.hidden = true;
+      if (emptyInSec) emptyInSec.hidden = true;
+      return;
+    }
+
+    var visible = 0;
+    var aboveIds = [];
+    var belowIds = [];
+    var activeEl = document.activeElement;
+
+    for (var i = 0; i < total; i++) {
+      var card = cards[i];
+      var blockId = card.getAttribute("data-rv-block-id");
+      if (!sectionOnly) {
+        card.hidden = false;
+        visible++;
+        continue;
+      }
+      var keepFocused = activeEl && card.contains(activeEl);
+      var bKey = sectionKeyForBlock(blockId);
+      if (bKey === activeSec.key || keepFocused) {
+        card.hidden = false;
+        visible++;
+      } else {
+        card.hidden = true;
+        var bIdx = bKey && (bKey in activeSec.order) ? activeSec.order[bKey] : 1e9;
+        if (bIdx < activeSec.index) aboveIds.push(blockId);
+        else belowIds.push(blockId);
+      }
+    }
+
+    if (scopeBar) {
+      scopeBar.hidden = false;
+      scopeBar.btnSection.setAttribute("aria-pressed", sectionOnly ? "true" : "false");
+      scopeBar.btnAll.setAttribute("aria-pressed", sectionOnly ? "false" : "true");
+      setText(scopeBar.countEl, sectionOnly
+        ? fill(S.scopeShowing, { section: activeSec.title, visible: visible, total: total })
+        : fill(S.scopeShowingAll, { total: total }));
+    }
+    if (aboveBtn) {
+      aboveBtn.hidden = !sectionOnly || !aboveIds.length;
+      if (aboveIds.length) {
+        setText(aboveBtn, fill(S.cueAbove, { n: aboveIds.length }));
+        aboveBtn.dataset.blockId = aboveIds[aboveIds.length - 1];
+      }
+    }
+    if (belowBtn) {
+      belowBtn.hidden = !sectionOnly || !belowIds.length;
+      if (belowIds.length) {
+        setText(belowBtn, fill(S.cueBelow, { n: belowIds.length }));
+        belowBtn.dataset.blockId = belowIds[0];
+      }
+    }
+    if (emptyInSec) {
+      if (emptyInSec.titleEl) setText(emptyInSec.titleEl, fill(S.inViewEmptyTitle, { section: activeSec.title }));
+      emptyInSec.hidden = !sectionOnly || visible > 0;
+    }
+  }
+
+  function syncSectionVisibility() {
+    sectionRaf = 0;
+    if (!isSidebarOpen()) return;
+    var activeSec = getActiveSection();
+    if (isWrite() && form) {
+      var writeCards = form.cards.querySelectorAll(".rv-card[data-rv-block-id]");
+      applySectionFilter(writeCards, activeSec, form.scopeBar, form.aboveCue, form.belowCue, form.inViewEmpty);
+    } else if (isView() && viewUI) {
+      var threadCards = viewUI.passagesCards
+        ? viewUI.passagesCards.querySelectorAll(".rv-thread-card[data-rv-block-id]")
+        : [];
+      applySectionFilter(threadCards, activeSec, viewUI.passagesScopeBar, viewUI.passagesAbove, viewUI.passagesBelow, viewUI.passagesInViewEmpty);
+
+      // In All reviews tab, also sync each reviewer's inline passage notes to the current section.
+      var allNotes = viewUI.allPane.querySelectorAll(".rv-review-note[data-rv-block-id]");
+      if (viewUI.allScopeBar) {
+        applySectionFilter(allNotes, activeSec, viewUI.allScopeBar, null, null, null);
+        viewUI.allPane.querySelectorAll(".rv-review-notes").forEach(function (group) {
+          var anyVisible = Array.prototype.some.call(group.querySelectorAll(".rv-review-note"), function (n) { return !n.hidden; });
+          group.hidden = !anyVisible;
+        });
+      }
+    }
+  }
+
+  function scheduleSectionSync() {
+    if (sectionRaf || !isSidebarOpen()) return;
+    sectionRaf = window.requestAnimationFrame(syncSectionVisibility);
+  }
+
+  window.addEventListener("scroll", function () {
+    if (!pinnedSectionTimer) pinnedSectionKey = null;
+    scheduleSectionSync();
+  }, { passive: true });
+  window.addEventListener("resize", scheduleSectionSync, { passive: true });
 
   function isSheet() { return window.matchMedia(SHEET).matches; }
 
@@ -1185,6 +1470,7 @@
       px = Math.round(Math.max(sheet ? 160 : 320, Math.min(max, px)));
       root.style.setProperty(sheet ? "--rv-sheet-h" : "--rv-panel-w", px + "px");
       h.setAttribute("aria-valuenow", String(px));
+      scheduleSectionSync();
       return px;
     }
     function keep() {
@@ -1233,6 +1519,7 @@
         viewUI = buildViewUI();
         panelChrome.viewHost.appendChild(viewUI.shell);
       }
+      maybeHydrateBodiesFromGitHub();
       renderViewPanel();
     } else if (isWrite()) {
       if (!form) {
@@ -1246,10 +1533,11 @@
         fillForm(readDraft());
       }
       updateAuthNotice();
-      showResultBox();
       if (signedIn()) findExisting();
+      applyLockState();
       updateStatus();
       updateWriteBlockMarkers();
+      syncSectionVisibility();
     }
     updateModeCounts();
   }
@@ -1295,13 +1583,13 @@
     v.tabAll = el("button", {
       type: "button", role: "tab", class: "rv-nav-tab", id: id("vtab"),
       "aria-selected": "true", "aria-controls": allId,
-      onclick: function () { showViewSubTab("all"); },
+      onclick: function () { viewSubTabChosen = true; showViewSubTab("all"); },
     }, [el("span", {}, [S.viewTabAll])]);
 
     v.tabPassages = el("button", {
       type: "button", role: "tab", class: "rv-nav-tab", id: id("vtab"),
       "aria-selected": "false", "aria-controls": passId, tabindex: "-1",
-      onclick: function () { showViewSubTab("passages"); },
+      onclick: function () { viewSubTabChosen = true; showViewSubTab("passages"); },
     }, [el("span", {}, [S.viewTabPassages]), v.passagesCount]);
 
     var tabs = el("div", { class: "rv-tabs rv-panel-tabs rv-panel-tabs-2", role: "tablist", "aria-label": S.modeView }, [v.tabAll, v.tabPassages]);
@@ -1309,6 +1597,7 @@
       if (["ArrowLeft", "ArrowRight", "Home", "End"].indexOf(ev.key) === -1) return;
       ev.preventDefault();
       var next = (ev.key === "ArrowRight" || ev.key === "End") ? "passages" : "all";
+      viewSubTabChosen = true;
       showViewSubTab(next);
       (next === "passages" ? v.tabPassages : v.tabAll).focus();
     });
@@ -1316,8 +1605,27 @@
     v.nav = el("div", { class: "rv-panel-nav" }, [tabs]);
     v.filterBar = el("div", { class: "rv-filter-bar", hidden: "" });
 
-    v.allPane = el("div", { id: allId, role: "tabpanel", class: "rv-view", "aria-labelledby": v.tabAll.id });
-    v.passagesPane = el("div", { id: passId, role: "tabpanel", class: "rv-view", "aria-labelledby": v.tabPassages.id, hidden: "" });
+    v.allScopeBar = buildScopeBar();
+    v.allList = el("div", { class: "rv-all-list-host" });
+    v.allPane = el("div", { id: allId, role: "tabpanel", class: "rv-view", "aria-labelledby": v.tabAll.id }, [
+      v.allScopeBar,
+      v.allList,
+    ]);
+
+    v.passagesScopeBar = buildScopeBar();
+    v.passagesAbove = buildJumpCue("above");
+    v.passagesCards = el("div", { class: "rv-cards" });
+    v.passagesInViewEmpty = buildInViewEmpty();
+    v.passagesBelow = buildJumpCue("below");
+    v.passagesEmpty = el("div", { class: "rv-passages-empty-host" });
+    v.passagesPane = el("div", { id: passId, role: "tabpanel", class: "rv-view", "aria-labelledby": v.tabPassages.id, hidden: "" }, [
+      v.passagesScopeBar,
+      v.passagesAbove,
+      v.passagesEmpty,
+      v.passagesInViewEmpty,
+      v.passagesCards,
+      v.passagesBelow,
+    ]);
 
     v.body = el("div", { class: "rv-panel-body" }, [
       v.allPane,
@@ -1374,6 +1682,7 @@
     viewUI.tabPassages.tabIndex = isPass ? 0 : -1;
     viewUI.allPane.hidden = isPass;
     viewUI.passagesPane.hidden = !isPass;
+    syncSectionVisibility();
   }
 
   function renderFilterBar(list) {
@@ -1561,15 +1870,18 @@
 
     setText(viewUI.passagesCount, passages.length ? String(passages.length) : "");
     viewUI.passagesCount.hidden = !passages.length;
+    if (!viewSubTabChosen) {
+      showViewSubTab(passages.length ? "passages" : "all");
+    }
 
     // Pane 1: All reviews
-    viewUI.allPane.textContent = "";
+    viewUI.allList.textContent = "";
     if (reviewsLoading && !list.length) {
-      viewUI.allPane.appendChild(el("div", { class: "rv-empty" }, [
+      viewUI.allList.appendChild(el("div", { class: "rv-empty" }, [
         el("p", { class: "rv-empty-body" }, [S.viewLoading]),
       ]));
     } else if (!filtered.length) {
-      viewUI.allPane.appendChild(el("div", { class: "rv-empty" }, [
+      viewUI.allList.appendChild(el("div", { class: "rv-empty" }, [
         el("div", { class: "rv-empty-icon", "aria-hidden": "true" }, [icon(ICON_DOC)]),
         el("p", { class: "rv-empty-title" }, [S.viewEmptyTitle]),
         el("p", { class: "rv-empty-body" }, [S.viewEmptyBody]),
@@ -1582,26 +1894,25 @@
     } else {
       var listWrap = el("div", { class: "rv-review-list" });
       filtered.forEach(function (r) { listWrap.appendChild(renderReviewCard(r)); });
-      viewUI.allPane.appendChild(listWrap);
+      viewUI.allList.appendChild(listWrap);
     }
 
     // Pane 2: Grouped by passage
-    viewUI.passagesPane.textContent = "";
+    viewUI.passagesEmpty.textContent = "";
+    viewUI.passagesCards.textContent = "";
     if (!passages.length) {
-      viewUI.passagesPane.appendChild(el("div", { class: "rv-empty" }, [
+      viewUI.passagesEmpty.appendChild(el("div", { class: "rv-empty" }, [
         el("div", { class: "rv-empty-icon", "aria-hidden": "true" }, [icon(ICON_COMMENT)]),
         el("p", { class: "rv-empty-title" }, [S.viewPassagesEmptyTitle]),
         el("p", { class: "rv-empty-body" }, [S.viewPassagesEmptyBody]),
         list.length ? el("button", {
           type: "button",
           class: "rv-empty-link",
-          onclick: function () { showViewSubTab("all"); },
+          onclick: function () { viewSubTabChosen = true; showViewSubTab("all"); },
         }, [S.viewPassagesEmptyAction]) : null,
       ]));
     } else {
-      var cardsWrap = el("div", { class: "rv-cards" });
-      passages.forEach(function (g) { cardsWrap.appendChild(renderPassageThreadCard(g)); });
-      viewUI.passagesPane.appendChild(cardsWrap);
+      passages.forEach(function (g) { viewUI.passagesCards.appendChild(renderPassageThreadCard(g)); });
     }
 
     // Footer breakdown
@@ -1620,17 +1931,21 @@
       var hasDraft = !valuesEmpty(d) || commentsState.length > 0;
       setText(viewUI.footCta, hasDraft ? S.viewContinueCta : S.viewWriteCta);
     }
+    syncSectionVisibility();
   }
 
   function focusPassageThread(blockId) {
     if (!viewUI) return;
+    pinSectionForBlock(blockId);
+    viewSubTabChosen = true;
     showViewSubTab("passages");
-    var card = viewUI.passagesPane.querySelector('.rv-thread-card[data-rv-block-id="' + blockId + '"]');
+    var card = viewUI.passagesCards.querySelector('.rv-thread-card[data-rv-block-id="' + blockId + '"]');
     if (!card && viewFilter) {
       viewFilter = null;
       renderViewPanel();
-      card = viewUI.passagesPane.querySelector('.rv-thread-card[data-rv-block-id="' + blockId + '"]');
+      card = viewUI.passagesCards.querySelector('.rv-thread-card[data-rv-block-id="' + blockId + '"]');
     }
+    syncSectionVisibility();
     if (card) {
       card.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
       card.classList.remove("rv-card-pulse");
@@ -1650,6 +1965,30 @@
     ta.style.height = Math.min(260, Math.max(72, ta.scrollHeight)) + "px";
   }
 
+  function applyLockState() {
+    if (!form) return;
+    var locked = !!reviewLocked;
+    form.form.classList.toggle("rv-form-locked", locked);
+    document.body.classList.toggle("rv-write-locked", isWrite() && locked);
+    if (!submitting) {
+      form.rec.disabled = locked;
+      form.coi.disabled = locked;
+      form.coiText.disabled = locked;
+      form.text.disabled = locked;
+      form.cards.querySelectorAll("textarea.rv-card-input").forEach(function (ta) {
+        ta.disabled = locked;
+      });
+      form.cards.querySelectorAll("button.rv-card-remove").forEach(function (btn) {
+        btn.hidden = locked;
+        btn.disabled = locked;
+      });
+    }
+    if (locked && form.undoBar) {
+      lastRemoved = null;
+      form.undoBar.hidden = true;
+    }
+  }
+
   function renderWriteSubhead() {
     if (!form) return;
     form.subhead.textContent = "";
@@ -1658,7 +1997,9 @@
       ? avatar("rv-write-avatar", 24)
       : el("span", { class: "rv-write-avatar-icon", "aria-hidden": "true" }, [icon(ICON_DOC)]);
     form.subhead.appendChild(lead);
+    form.subhead.appendChild(form.mergeBadge);
     form.subhead.appendChild(form.statusEl);
+    form.subhead.appendChild(form.editBtn);
     if (a) {
       form.subhead.appendChild(el("button", {
         type: "button",
@@ -1671,8 +2012,26 @@
   function buildForm() {
     var f = {};
 
-    // Compact write-mode status strip
+    // Compact write-mode status strip (avatar + merge badge + status + Edit + Sign out)
+    f.mergeBadge = el("span", { class: "rv-merge-badge", "aria-hidden": "true", hidden: "" }, [icon(ICON_SUBMITTED)]);
     f.statusEl = el("span", { class: "rv-panel-status", "aria-live": "polite" });
+    f.editBtn = el("button", {
+      type: "button",
+      class: "rv-write-edit",
+      hidden: "",
+      onclick: function () {
+        reviewLocked = false;
+        applyLockState();
+        updateStatus();
+        if (panelTab === "comments") {
+          var firstTa = form.cards.querySelector(".rv-card:not([hidden]) textarea.rv-card-input")
+            || form.cards.querySelector("textarea.rv-card-input");
+          if (firstTa) firstTa.focus({ preventScroll: true });
+        } else if (panelTab === "summary") {
+          form.text.focus({ preventScroll: true });
+        }
+      },
+    }, [icon(ICON_EDIT), el("span", {}, [S.editReview])]);
     f.subhead = el("div", { class: "rv-write-subhead" });
 
     // Top view switcher (segmented tabs)
@@ -1720,7 +2079,9 @@
       navTabs[next].focus();
     });
 
-    // View 1: Per-paragraph comment cards
+    // View 1: Per-paragraph comment cards (scoped to current section by default)
+    f.scopeBar = buildScopeBar();
+    f.aboveCue = buildJumpCue("above");
     f.undoBar = el("div", { class: "rv-undo", role: "status", hidden: "" });
     f.emptyState = el("div", { class: "rv-empty" }, [
       el("div", { class: "rv-empty-icon", "aria-hidden": "true" }, [icon(ICON_COMMENT)]),
@@ -1732,11 +2093,13 @@
         onclick: function () { showView("summary"); form.rec.focus(); },
       }, [S.commentsEmptyAction]),
     ]);
+    f.inViewEmpty = buildInViewEmpty();
     f.cards = el("div", { class: "rv-cards" });
+    f.belowCue = buildJumpCue("below");
     f.commentsPanel = el("div", {
       id: commentsPaneId, role: "tabpanel", class: "rv-view",
       "aria-labelledby": f.tabComments.id,
-    }, [f.undoBar, f.emptyState, f.cards]);
+    }, [f.scopeBar, f.aboveCue, f.undoBar, f.emptyState, f.inViewEmpty, f.cards, f.belowCue]);
 
     // View 2: Overall summary, recommendation & competing interests
     var recId = id("rec");
@@ -1803,11 +2166,9 @@
       "aria-labelledby": f.tabPreview.id, tabindex: "0", hidden: "",
     }, [f.previewMeta, f.preview]);
 
-    f.result = el("div", { class: "rv-panel-result" });
     f.authAlert = el("p", { class: "rv-error", role: "alert", hidden: "" });
     f.announce = el("p", { class: "rv-sr-only", "aria-live": "polite" });
     f.body = el("div", { class: "rv-panel-body" }, [
-      f.result,
       f.authAlert,
       f.commentsPanel,
       f.summaryPanel,
@@ -1827,6 +2188,18 @@
       hidden: "",
       onclick: signIn,
     }, [icon(ICON_GITHUB), el("span", {}, [S.signInSubmit])]);
+    f.viewGhBtn = el("a", {
+      class: "rv-tray-submit rv-foot-view-gh",
+      href: "#",
+      target: "_blank",
+      rel: "noopener",
+    }, [icon(ICON_GITHUB), el("span", {}, [S.viewOnGitHub])]);
+    f.doneBtn = el("button", {
+      type: "button",
+      class: "rv-tray-quiet rv-foot-done",
+      onclick: function () { setMode("hidden"); },
+    }, [S.done]);
+    f.submittedActions = el("div", { class: "rv-foot-actions-row", hidden: "" }, [f.viewGhBtn, f.doneBtn]);
     f.discard = el("button", { type: "button", class: "rv-tray-link", onclick: discardDraft }, [S.discard]);
 
     var foot = el("div", { class: "rv-tray-foot rv-panel-foot" }, [
@@ -1834,6 +2207,7 @@
       f.error,
       f.submit,
       f.signInBtn,
+      f.submittedActions,
       el("div", { class: "rv-tray-note" }, [el("span", {}, [fill(S.submitNote, { repo: repoName() })]), f.discard]),
       f.storage,
     ]);
@@ -1911,12 +2285,22 @@
     form.count.classList.toggle("rv-count-short", chars < min);
 
     if (!submitting) {
-      if (isAuthed) {
+      var showLockedActions = isAuthed && reviewLocked && !!disc;
+      form.mergeBadge.hidden = !showLockedActions;
+      form.editBtn.hidden = !showLockedActions;
+      if (showLockedActions) {
+        form.submit.hidden = true;
+        form.signInBtn.hidden = true;
+        form.submittedActions.hidden = false;
+        form.viewGhBtn.setAttribute("href", disc.url || categoryUrl());
+      } else if (isAuthed) {
+        form.submittedActions.hidden = true;
         form.submit.hidden = false;
         form.signInBtn.hidden = true;
         setText(form.submit.lastChild, disc ? fill(S.update, { n: disc.number }) : S.submit);
         form.submit.disabled = searching && !disc;
       } else {
+        form.submittedActions.hidden = true;
         form.submit.hidden = true;
         form.signInBtn.hidden = !canSignIn();
       }
@@ -1924,7 +2308,7 @@
 
     var revert = isAuthed && disc && d.posted;
     setText(form.discard, revert ? S.discardChanges : S.discard);
-    form.discard.hidden = revert ? sameValues(v, d.posted) : (valuesEmpty(v) && commentCount === 0);
+    form.discard.hidden = reviewLocked || (revert ? sameValues(v, d.posted) : (valuesEmpty(v) && commentCount === 0));
     updateModeCounts();
     updateEdgeToggle();
   }
@@ -1945,6 +2329,7 @@
     });
     if (view === "preview") renderPreview();
     if (view === "comments") {
+      syncSectionVisibility();
       form.cards.querySelectorAll("textarea.rv-card-input").forEach(autoSize);
     }
   }
@@ -2039,6 +2424,7 @@
       if (!card.contains(ev.relatedTarget)) {
         card.classList.remove("rv-card-focused");
         setActiveBlock(null);
+        scheduleSectionSync();
       }
     });
     return card;
@@ -2057,9 +2443,12 @@
       autoSize(ta);
       if (focusCommentId && c.id === focusCommentId) focusTa = ta;
     });
-    if (focusTa) {
+    syncSectionVisibility();
+    applyLockState();
+    if (focusTa && !reviewLocked) {
       var focusCard = focusTa.closest(".rv-card");
       if (focusCard) {
+        focusCard.hidden = false;
         focusCard.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
         focusCard.classList.add("rv-card-pulse");
         setTimeout(function () { focusCard.classList.remove("rv-card-pulse"); }, 900);
@@ -2088,23 +2477,29 @@
     var label = b.getAttribute("data-rv-label") || blockId;
     var existing = commentsState.filter(function (c) { return c.blockId === blockId; })[0];
     lastRemoved = null;
+    pinSectionForBlock(blockId);
     showView("comments");
 
     if (existing) {
       if (!existing.quote) existing.quote = blockText(b);
+      syncSectionVisibility();
       var card = form.cards.querySelector('.rv-card[data-rv-comment-id="' + existing.id + '"]');
       if (card) {
+        card.hidden = false;
         card.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
         card.classList.remove("rv-card-pulse");
         void card.offsetWidth;
         card.classList.add("rv-card-pulse");
         setTimeout(function () { card.classList.remove("rv-card-pulse"); }, 900);
-        var ta = card.querySelector("textarea");
-        if (ta) ta.focus({ preventScroll: true });
+        if (!reviewLocked) {
+          var ta = card.querySelector("textarea");
+          if (ta) ta.focus({ preventScroll: true });
+        }
       } else {
         renderCards(existing.id);
       }
     } else {
+      if (reviewLocked) return;
       var item = {
         id: newCommentId(),
         blockId: blockId,
@@ -2152,8 +2547,11 @@
     setValue(form.text, d.text || "");
     commentsState = sortCommentsByDocument(normalizeComments(d.comments));
     lastRemoved = null;
+    var disc = myDiscussion(d);
+    reviewLocked = !!(signedIn() && disc && d.posted && sameValues(d, d.posted));
     updateCoi();
     renderCards();
+    applyLockState();
     if (isWrite()) updateWriteBlockMarkers();
     if (panelTab === "preview") renderPreview();
   }
@@ -2381,7 +2779,7 @@
     writeDraft(values, revert ? { discussion: disc, posted: d.posted } : { discussion: null, posted: null });
     [form.rec, form.coiText, form.text].forEach(clearFieldError);
     form.error.hidden = true;
-    fillForm(values);
+    fillForm(readDraft());
     showView("comments");
     updateStatus();
   }
@@ -2563,7 +2961,7 @@
     searching = true;
     updateStatus();
     var want = category().toLowerCase();
-    gql(QUERY_SEARCH, { q: "repo:" + repoName() + " author:" + login + " in:body quarto-opr" })
+    gql(QUERY_SEARCH, { q: "repo:" + repoName() + " author:" + login })
       .then(function (res) {
         var remembered = myDiscussion();
         var found = ((res.search && res.search.nodes) || []).filter(function (n) {
@@ -2603,7 +3001,9 @@
     var local = mine && mine.id !== n.id ? { comments: [] } : d;
     var values = valuesEmpty(local) ? posted : local;
     writeDraft(values, { discussion: disc, posted: posted });
-    if (form && !submitting) fillForm(values);
+    reviewLocked = sameValues(values, posted);
+    addMyReview(disc, posted);
+    if (form && !submitting) fillForm(readDraft());
   }
 
   // ---- Submit -----------------------------------------------------------------
@@ -2639,18 +3039,23 @@
         var meta = { discussion: { id: posted.id, number: posted.number, url: posted.url, login: login }, posted: cleanedValues };
         writeDraft(cleanedValues, meta);
         commentsState = sortCommentsByDocument(cleanedValues.comments);
+        reviewLocked = true;
         renderCards();
         setBusy(false);
+        applyLockState();
+        updateStatus();
         addMyReview(posted, cleanedValues);
-        showResult(posted, !!disc);
+        celebrateSubmitted(posted);
       })
       .catch(function (e) {
         setBusy(false);
         if (e && e.signin) return lostAuth();
         var msg = friendly(e);
         if (disc && e && (e.errors || []).some(function (x) { return x.type === "NOT_FOUND"; })) {
+          reviewLocked = false;
           writeDraft(values, { discussion: null, posted: null });
           msg = fill(S.errGone, { n: disc.number });
+          applyLockState();
           updateStatus();
         }
         form.error.textContent = msg + " " + S.kept;
@@ -2763,38 +3168,46 @@
     return lines.join("\n") + "\n";
   }
 
-  function showResult(disc, updated) {
-    var a = getAuth();
-    var parts = String(updated ? S.updatedBody : S.submittedBody).split("{discussion}");
-    var body = [parts[0], el("a", { href: disc.url, target: "_blank", rel: "noopener" }, ["#" + disc.number])];
-    if (parts.length > 1) body.push(parts[1]);
-    var view = el("a", { class: "rv-tray-submit", href: disc.url, target: "_blank", rel: "noopener" }, [icon(ICON_GITHUB), el("span", {}, [S.viewOnGitHub])]);
-    resultBox = el("div", { class: "rv-result", role: "status" }, [
-      el("div", { class: "rv-tray-head" }, [
-        avatar("rv-tray-me", 32),
-        el("div", { class: "rv-tray-who" }, [
-          el("strong", {}, [a && a.login ? fill(S.submittedThanks, { login: "@" + a.login }) : S.submitted]),
-          el("span", {}, body),
-        ]),
-      ]),
-      el("div", { class: "rv-tray-foot rv-tray-foot-row" }, [
-        view,
-        el("button", { type: "button", class: "rv-tray-quiet", onclick: function () {
-          resultBox = null;
-          showResultBox();
-          focusPanel();
-        } }, [S.done]),
-      ]),
-    ]);
-    showResultBox();
-    form.body.scrollTop = 0;
-    view.focus({ preventScroll: true });
-  }
-
-  function showResultBox() {
+  // GitHub PR-merge-style celebration burst when a review is created or updated.
+  function celebrateSubmitted(disc) {
     if (!form) return;
-    form.result.textContent = "";
-    if (resultBox) form.result.appendChild(resultBox);
+    form.announce.textContent = fill(S.statusSubmitted, { n: disc.number });
+    form.subhead.classList.remove("rv-merge-celebrate");
+    form.mergeBadge.classList.remove("rv-merge-pop");
+    form.viewGhBtn.classList.remove("rv-merge-shimmer");
+    void form.subhead.offsetWidth;
+    form.subhead.classList.add("rv-merge-celebrate");
+    form.mergeBadge.classList.add("rv-merge-pop");
+    form.viewGhBtn.classList.add("rv-merge-shimmer");
+
+    if (!reducedMotion()) {
+      var burst = el("span", { class: "rv-confetti-burst", "aria-hidden": "true" });
+      var angles = [-150, -120, -85, -50, -20, 15, 45, 80, 120, 160];
+      var colors = ["#8250df", "#2da44e", "#2563eb", "#bf8700", "#a371f7"];
+      angles.forEach(function (deg, idx) {
+        var rad = (deg * Math.PI) / 180;
+        var dist = 22 + (idx % 3) * 9;
+        var dx = Math.round(Math.cos(rad) * dist);
+        var dy = Math.round(Math.sin(rad) * dist);
+        var dot = el("span", { class: "rv-confetti-dot" });
+        dot.style.setProperty("--rv-dx", dx + "px");
+        dot.style.setProperty("--rv-dy", dy + "px");
+        dot.style.setProperty("--rv-c", colors[idx % colors.length]);
+        dot.style.animationDelay = (idx % 3) * 35 + "ms";
+        burst.appendChild(dot);
+      });
+      form.mergeBadge.appendChild(burst);
+      setTimeout(function () { if (burst.parentNode) burst.parentNode.removeChild(burst); }, 1050);
+    }
+
+    setTimeout(function () {
+      if (!form) return;
+      form.subhead.classList.remove("rv-merge-celebrate");
+      form.mergeBadge.classList.remove("rv-merge-pop");
+      form.viewGhBtn.classList.remove("rv-merge-shimmer");
+    }, 1150);
+
+    form.viewGhBtn.focus({ preventScroll: true });
   }
 
   // ---- Init -------------------------------------------------------------------
@@ -2816,7 +3229,7 @@
     ensureEdgeToggle();
     fetchReviews();
     signingIn.then(function (fresh) {
-      if (fresh) maybeHydrateBodiesFromGitHub();
+      if (signedIn()) maybeHydrateBodiesFromGitHub();
       var startMode = initialMode(fresh || !!signInError);
       if (startMode !== "hidden") setMode(startMode, fresh || !!signInError);
     });

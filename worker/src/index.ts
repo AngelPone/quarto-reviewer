@@ -280,7 +280,7 @@ async function installToken(env: Env, repo: string): Promise<string> {
   return t.token;
 }
 
-const META_RE = /^\s*<!--\s*quarto-opr\s+(\{.*?\})\s*-->/;
+const META_RE = /^\s*<!--\s*quarto-(?:opr|reviewer)\s+(\{.*?\})\s*-->/;
 
 async function listReviews(env: Env, repo: string, category: string, file: string) {
   const token = await installToken(env, repo);

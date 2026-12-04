@@ -153,12 +153,13 @@ function ghMock(nodes: unknown[], opts: { installed?: boolean; cats?: unknown[] 
 }
 
 test('reviews: counts, dedupes per author and filters by file', async () => {
+  const legacyMeta = `<!-- quarto-reviewer ${JSON.stringify({ v: 1, file: 'paper.qmd', recommendation: 'accept' })} -->\n| | |\n\n<!-- quarto-reviewer:review -->\n\nLegacy review.\n`;
   ghMock([
     node(5, 'ann', meta('paper.qmd', 'major', { coi: true, coiText: 'Advisor', version: '0.2' }), '2026-01-02T00:00:00Z', 3),
     node(4, 'bob', meta('other.qmd')),
     node(3, 'ann', meta('paper.qmd')),
     node(2, 'cy', 'no metadata'),
-    node(1, 'dee', meta('paper.qmd', 'accept')),
+    node(1, 'dee', legacyMeta),
   ]);
   const r = await call('/reviews?repo=o/r&file=paper.qmd&category=reviews');
   assert.equal(r.status, 200);
@@ -172,6 +173,7 @@ test('reviews: counts, dedupes per author and filters by file', async () => {
   assert.equal(j.reviewers[0].version, '0.2');
   assert.equal(j.reviewers[0].replies, 3);
   assert.ok(j.reviewers[0].body.includes('Review body text.'));
+  assert.ok(j.reviewers[1].body.includes('Legacy review.'));
 });
 
 test('reviews: category not found is 404', async () => {
